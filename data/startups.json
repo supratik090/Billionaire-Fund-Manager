@@ -1,0 +1,352 @@
+[
+  {
+    "startup_id": "ST_US_01",
+    "name": "CortexAI Labs",
+    "country": "US",
+    "sector": "AI",
+    "funding_requirement_usd": 15000000,
+    "expected_return_multiple": 5.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "BREAKOUT_WINNER"
+  },
+  {
+    "startup_id": "ST_US_02",
+    "name": "PayRail US",
+    "country": "US",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 10000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "DOWN_ROUND_RECOVERY"
+  },
+  {
+    "startup_id": "ST_US_03",
+    "name": "OrbitLift Aerospace",
+    "country": "US",
+    "sector": "DEEPTECH",
+    "funding_requirement_usd": 20000000,
+    "expected_return_multiple": 4.0,
+    "lock_in_turns": 5,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_US_04",
+    "name": "VoltDrive Motors",
+    "country": "US",
+    "sector": "EV_CLIMATE",
+    "funding_requirement_usd": 8000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_US_05",
+    "name": "GeneScope Bio",
+    "country": "US",
+    "sector": "BIOTECH",
+    "funding_requirement_usd": 6000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_IN_01",
+    "name": "PayPulse India",
+    "country": "INDIA",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 5000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_IN_02",
+    "name": "SwiftCart India",
+    "country": "INDIA",
+    "sector": "QUICK_COMMERCE",
+    "funding_requirement_usd": 4000000,
+    "expected_return_multiple": 4.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "BREAKOUT_WINNER"
+  },
+  {
+    "startup_id": "ST_IN_03",
+    "name": "MerchantFlow India",
+    "country": "INDIA",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 3500000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_IN_04",
+    "name": "LearnSphere India",
+    "country": "INDIA",
+    "sector": "EDTECH",
+    "funding_requirement_usd": 5000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_IN_05",
+    "name": "PromptForge India",
+    "country": "INDIA",
+    "sector": "AI",
+    "funding_requirement_usd": 2500000,
+    "expected_return_multiple": 4.0,
+    "lock_in_turns": 3,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_UK_01",
+    "name": "NeoVault UK",
+    "country": "UK",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 10000000,
+    "expected_return_multiple": 4.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "BREAKOUT_WINNER"
+  },
+  {
+    "startup_id": "ST_UK_02",
+    "name": "SiliconWave UK",
+    "country": "UK",
+    "sector": "AI",
+    "funding_requirement_usd": 8000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "DOWN_ROUND_RECOVERY"
+  },
+  {
+    "startup_id": "ST_UK_03",
+    "name": "FinBridge London",
+    "country": "UK",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 5000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_UK_04",
+    "name": "UrbanVan UK",
+    "country": "UK",
+    "sector": "EV_CLIMATE",
+    "funding_requirement_usd": 6000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_UK_05",
+    "name": "DirectCart UK",
+    "country": "UK",
+    "sector": "QUICK_COMMERCE",
+    "funding_requirement_usd": 3000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 3,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_DE_01",
+    "name": "ProcessMind DE",
+    "country": "GERMANY",
+    "sector": "SAAS",
+    "funding_requirement_usd": 10000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_DE_02",
+    "name": "AegisShield AI",
+    "country": "GERMANY",
+    "sector": "DEFENSE_AI",
+    "funding_requirement_usd": 8000000,
+    "expected_return_multiple": 4.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "BREAKOUT_WINNER"
+  },
+  {
+    "startup_id": "ST_DE_03",
+    "name": "EuroCell Battery",
+    "country": "GERMANY",
+    "sector": "EV_CLIMATE",
+    "funding_requirement_usd": 12000000,
+    "expected_return_multiple": 4.0,
+    "lock_in_turns": 5,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_DE_04",
+    "name": "BerlinBank Tech",
+    "country": "GERMANY",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 6000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "DOWN_ROUND_RECOVERY"
+  },
+  {
+    "startup_id": "ST_DE_05",
+    "name": "AeroShuttle Munich",
+    "country": "GERMANY",
+    "sector": "DEEPTECH",
+    "funding_requirement_usd": 5000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_SG_01",
+    "name": "SeaRide SuperApp",
+    "country": "SINGAPORE",
+    "sector": "QUICK_COMMERCE",
+    "funding_requirement_usd": 8000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "DOWN_ROUND_RECOVERY"
+  },
+  {
+    "startup_id": "ST_SG_02",
+    "name": "CrossPay ASEAN",
+    "country": "SINGAPORE",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 5000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_SG_03",
+    "name": "ChainVault SG",
+    "country": "SINGAPORE",
+    "sector": "WEB3",
+    "funding_requirement_usd": 4000000,
+    "expected_return_multiple": 5.0,
+    "lock_in_turns": 3,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_SG_04",
+    "name": "CargoLink Asia",
+    "country": "SINGAPORE",
+    "sector": "SAAS",
+    "funding_requirement_usd": 4500000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_SG_05",
+    "name": "BioSense Labs SG",
+    "country": "SINGAPORE",
+    "sector": "BIOTECH",
+    "funding_requirement_usd": 3500000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "DOWN_ROUND_RECOVERY"
+  },
+  {
+    "startup_id": "ST_AU_01",
+    "name": "DesignCloud AU",
+    "country": "AUSTRALIA",
+    "sector": "SAAS",
+    "funding_requirement_usd": 10000000,
+    "expected_return_multiple": 4.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "BREAKOUT_WINNER"
+  },
+  {
+    "startup_id": "ST_AU_02",
+    "name": "BorderFX AU",
+    "country": "AUSTRALIA",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 6000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_AU_03",
+    "name": "HomeBid PropTech",
+    "country": "AUSTRALIA",
+    "sector": "SAAS",
+    "funding_requirement_usd": 3000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 3,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_AU_04",
+    "name": "GridStore Energy",
+    "country": "AUSTRALIA",
+    "sector": "EV_CLIMATE",
+    "funding_requirement_usd": 5000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_AU_05",
+    "name": "MedScan AI AU",
+    "country": "AUSTRALIA",
+    "sector": "AI",
+    "funding_requirement_usd": 4000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_CN_01",
+    "name": "GlobalMart CN",
+    "country": "CHINA",
+    "sector": "QUICK_COMMERCE",
+    "funding_requirement_usd": 12000000,
+    "expected_return_multiple": 4.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "BREAKOUT_WINNER"
+  },
+  {
+    "startup_id": "ST_CN_02",
+    "name": "SinoChip Foundry",
+    "country": "CHINA",
+    "sector": "DEEPTECH",
+    "funding_requirement_usd": 15000000,
+    "expected_return_multiple": 4.0,
+    "lock_in_turns": 5,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_CN_03",
+    "name": "DriveBot Auto",
+    "country": "CHINA",
+    "sector": "EV_CLIMATE",
+    "funding_requirement_usd": 10000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "STEADY_COMPOUNDER"
+  },
+  {
+    "startup_id": "ST_CN_04",
+    "name": "TutorCloud CN",
+    "country": "CHINA",
+    "sector": "EDTECH",
+    "funding_requirement_usd": 6000000,
+    "expected_return_multiple": 3.5,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  },
+  {
+    "startup_id": "ST_CN_05",
+    "name": "MicroLend CN",
+    "country": "CHINA",
+    "sector": "FINTECH",
+    "funding_requirement_usd": 7000000,
+    "expected_return_multiple": 3.0,
+    "lock_in_turns": 4,
+    "outcome_archetype": "ZIRP_COLLAPSE"
+  }
+]
