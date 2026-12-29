@@ -6,7 +6,15 @@ enum class RandomEventKind {
     CYBER_ATTACK,
     GOOD_NEWS_CASH,
     TRADING_FREEZE,
-    TECH_FAILURE
+    TECH_FAILURE,
+    RESEARCH_RISK_OUTAGE,
+    CONFIDENCE_EVENT,
+    GOOD_NEWS_UPGRADE,
+    WAIVE_RISK_LIMIT,
+    WAIVE_BOARD_OBJECTIVES,
+    KEY_PERSON_DEPARTURE,
+    MACRO_SHOCK,
+    DIFFICULTY_SURGE
 }
 
 data class RandomEventTemplate(
@@ -19,7 +27,10 @@ data class RandomEventTemplate(
     val durationLabel: String,
     val cashDeltaUsd: Double = 0.0,
     val requiredCashUsd: Double = 0.0,
-    val frozenAssetClass: AssetClassType? = null
+    val frozenAssetClass: AssetClassType? = null,
+    val confidenceDelta: Int = 0,
+    val upgradeTarget: String? = null,
+    val macroClassMultipliers: Map<AssetClassType, Double> = emptyMap()
 )
 
 object RandomEventCatalog {
@@ -382,7 +393,7 @@ object RandomEventCatalog {
             frozenAssetClass = AssetClassType.BONDS
         ),
 
-        // --- 36..40: Tech failures (all trading systems down) ---
+        // --- 36..37: Tech failures (reduced to 2; IT team handles system outages) ---
         RandomEventTemplate(
             id = "EVT_36",
             kind = RandomEventKind.TECH_FAILURE,
@@ -401,32 +412,233 @@ object RandomEventCatalog {
             durationWeeks = 1,
             durationLabel = "1 week"
         ),
+
+        // --- 41: Risk & Research outage (reduced to 1; tabs locked for 2 weeks) ---
         RandomEventTemplate(
-            id = "EVT_38",
-            kind = RandomEventKind.TECH_FAILURE,
-            categoryLabel = "Tech failure",
-            title = "Clearinghouse network failure",
-            description = "No orders can run on any asset for 2 weeks.",
+            id = "EVT_41",
+            kind = RandomEventKind.RESEARCH_RISK_OUTAGE,
+            categoryLabel = "System outage",
+            title = "Research & Risk outage",
+            description = "Analytics and risk servers are down. Risk and Research tabs are unavailable for 2 weeks.",
             durationWeeks = 2,
             durationLabel = "2 weeks"
         ),
+
+        // --- 43..45: Board confidence reputation / investigation / award events ---
         RandomEventTemplate(
-            id = "EVT_39",
-            kind = RandomEventKind.TECH_FAILURE,
-            categoryLabel = "Tech failure",
-            title = "Custodian server maintenance",
-            description = "No orders can run on any asset for 1 week.",
-            durationWeeks = 1,
-            durationLabel = "1 week"
+            id = "EVT_43",
+            kind = RandomEventKind.CONFIDENCE_EVENT,
+            categoryLabel = "Scandal",
+            title = "Scam accusation",
+            description = "Whistleblower allegations spark media scrutiny. Board confidence is docked by 5 points.",
+            durationWeeks = 0,
+            durationLabel = "Immediate",
+            confidenceDelta = -5
         ),
         RandomEventTemplate(
-            id = "EVT_40",
-            kind = RandomEventKind.TECH_FAILURE,
-            categoryLabel = "Tech failure",
-            title = "Order routing outage",
-            description = "No orders can run on any asset for 2 weeks.",
-            durationWeeks = 2,
-            durationLabel = "2 weeks"
+            id = "EVT_44",
+            kind = RandomEventKind.CONFIDENCE_EVENT,
+            categoryLabel = "Compliance",
+            title = "Money laundering investigation",
+            description = "Regulators open an AML inquiry into fund transactions. Board confidence is docked by 5 points.",
+            durationWeeks = 0,
+            durationLabel = "Immediate",
+            confidenceDelta = -5
+        ),
+        RandomEventTemplate(
+            id = "EVT_45",
+            kind = RandomEventKind.CONFIDENCE_EVENT,
+            categoryLabel = "Award",
+            title = "Best performing fund award",
+            description = "Industry peers name your office Best Performing Fund. Board confidence rises by 5 points.",
+            durationWeeks = 0,
+            durationLabel = "Immediate",
+            confidenceDelta = 5
+        ),
+
+        // --- 46..49: Good news upgrades & temporary waivers ---
+        RandomEventTemplate(
+            id = "EVT_46",
+            kind = RandomEventKind.GOOD_NEWS_UPGRADE,
+            categoryLabel = "Good news",
+            title = "Research team upgraded",
+            description = "A star quant analyst joins your desk at no cost. Your Research Team advances +1 level!",
+            durationWeeks = 0,
+            durationLabel = "Immediate",
+            upgradeTarget = "RESEARCH"
+        ),
+        RandomEventTemplate(
+            id = "EVT_47",
+            kind = RandomEventKind.GOOD_NEWS_UPGRADE,
+            categoryLabel = "Good news",
+            title = "Risk team upgraded",
+            description = "A veteran risk officer joins your office for free. Your Risk Team advances +1 level!",
+            durationWeeks = 0,
+            durationLabel = "Immediate",
+            upgradeTarget = "RISK"
+        ),
+        RandomEventTemplate(
+            id = "EVT_48",
+            kind = RandomEventKind.WAIVE_RISK_LIMIT,
+            categoryLabel = "Good news",
+            title = "Risk limit waiver (4 weeks)",
+            description = "The board waives 1 breached risk objective per week for the next 4 weeks.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks"
+        ),
+        RandomEventTemplate(
+            id = "EVT_49",
+            kind = RandomEventKind.WAIVE_BOARD_OBJECTIVES,
+            categoryLabel = "Good news",
+            title = "Board objective holiday (4 weeks)",
+            description = "The board waives 2 missed board objectives for the next 4 weeks.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks"
+        ),
+
+        // --- 50..51: Key person departure (downgrades team level & blocks upgrades for 3 weeks) ---
+        RandomEventTemplate(
+            id = "EVT_50",
+            kind = RandomEventKind.KEY_PERSON_DEPARTURE,
+            categoryLabel = "Staffing",
+            title = "Key Research lead departed",
+            description = "Your lead Research analyst resigned. Research level drops to Level 2–3 and hiring is frozen for 3 weeks.",
+            durationWeeks = 3,
+            durationLabel = "3 weeks",
+            upgradeTarget = "RESEARCH"
+        ),
+        RandomEventTemplate(
+            id = "EVT_51",
+            kind = RandomEventKind.KEY_PERSON_DEPARTURE,
+            categoryLabel = "Staffing",
+            title = "Key Risk officer departed",
+            description = "Your Chief Risk Officer resigned. Risk level drops to Level 2–3 and hiring is frozen for 3 weeks.",
+            durationWeeks = 3,
+            durationLabel = "3 weeks",
+            upgradeTarget = "RISK"
+        ),
+
+        // --- 52..59: Macro Regime Shocks (Medium & Hard) ---
+        RandomEventTemplate(
+            id = "EVT_52",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Rate Hike Cycle",
+            description = "Central banks tighten aggressively for 4 weeks. Shares & Crypto face pressure while Bonds steady.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.SHARES to -0.025,
+                AssetClassType.CRYPTO to -0.035,
+                AssetClassType.BONDS to 0.005
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_53",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Liquidity Crunch",
+            description = "Global dollar liquidity dries up for 3 weeks, triggering broad selling across risk assets.",
+            durationWeeks = 3,
+            durationLabel = "3 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.SHARES to -0.030,
+                AssetClassType.CRYPTO to -0.040,
+                AssetClassType.STARTUPS to -0.025
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_54",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Commodity Supply Shock",
+            description = "Supply bottlenecks spike Commodities higher for 4 weeks while weighing on industrial Shares.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.COMMODITIES to 0.035,
+                AssetClassType.SHARES to -0.020
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_55",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Tech Valuation Reset",
+            description = "Multiple compression hits growth Shares, Startups, and Crypto over the next 4 weeks.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.SHARES to -0.025,
+                AssetClassType.STARTUPS to -0.035,
+                AssetClassType.CRYPTO to -0.020
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_56",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Sovereign Debt Scare",
+            description = "Fiscal jitters pressure Bonds and FX for 3 weeks while safe-haven Commodities catch a bid.",
+            durationWeeks = 3,
+            durationLabel = "3 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.BONDS to -0.020,
+                AssetClassType.FX to -0.015,
+                AssetClassType.COMMODITIES to 0.020
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_57",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "FX Currency Crisis",
+            description = "Emerging and G10 currency swings rattle FX and global Shares for 4 weeks.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.FX to -0.025,
+                AssetClassType.SHARES to -0.020
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_58",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Credit Spread Widening",
+            description = "Tighter lending standards soften Bonds, private Business, and Startups for 4 weeks.",
+            durationWeeks = 4,
+            durationLabel = "4 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.BONDS to -0.015,
+                AssetClassType.BUSINESS to -0.020,
+                AssetClassType.STARTUPS to -0.025
+            )
+        ),
+        RandomEventTemplate(
+            id = "EVT_59",
+            kind = RandomEventKind.MACRO_SHOCK,
+            categoryLabel = "Macro shock",
+            title = "Stagflation Wave",
+            description = "Sticky inflation and slowing growth weigh on Shares and Bonds for 5 weeks while Commodities hold firm.",
+            durationWeeks = 5,
+            durationLabel = "5 weeks",
+            macroClassMultipliers = mapOf(
+                AssetClassType.SHARES to -0.020,
+                AssetClassType.BONDS to -0.015,
+                AssetClassType.COMMODITIES to 0.020
+            )
+        ),
+
+        // --- 60: 5-Turn Difficulty Surge ---
+        RandomEventTemplate(
+            id = "EVT_60",
+            kind = RandomEventKind.DIFFICULTY_SURGE,
+            categoryLabel = "Market regime",
+            title = "Market Volatility Regime",
+            description = "Cross-market volatility surges. Market condition steps up one difficulty tier for the next 5 weeks.",
+            durationWeeks = 5,
+            durationLabel = "5 weeks"
         )
     )
 }

@@ -97,24 +97,51 @@ fun JobOffersScreen(
             .background(PureBlack)
             .padding(horizontal = 20.dp, vertical = 24.dp)
     ) {
+        val initials = playerName.trim().split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+            .ifEmpty { "PN" }
+
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column {
-                Text(
-                    text = "Job offers",
-                    color = TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = currentDateLabel,
-                    color = TextSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(BrandGreen)
+                        .clickable { showResumeModal = true }
+                ) {
+                    Text(
+                        text = initials,
+                        color = GreenOnPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Job offers",
+                        color = TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = currentDateLabel,
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -265,7 +292,8 @@ private fun OpenOfferCard(
     offer: JobOfferEntity,
     onClick: () -> Unit
 ) {
-    val riskSegments = riskSegmentsFor(offer.riskAppetite)
+    val diffSegments = difficultySegmentsFor(offer.difficulty)
+    val diffColor = difficultyColorFor(offer.difficulty)
 
     Column(
         modifier = Modifier
@@ -330,9 +358,9 @@ private fun OpenOfferCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            RiskSegmentBar(activeSegments = riskSegments, activeColor = BrandGreen)
+            RiskSegmentBar(activeSegments = diffSegments, activeColor = diffColor, maxSegments = 3)
             Text(
-                text = "${riskLabelFor(offer.riskAppetite)}, salary ${formatSalaryShort(offer.salaryAnnualUsd)}",
+                text = "${difficultyLabelFor(offer.difficulty)}, salary ${formatSalaryShort(offer.salaryAnnualUsd)}",
                 color = TextSecondary,
                 fontSize = 13.sp
             )
@@ -400,23 +428,18 @@ private fun ContinueGameCard(
             .border(1.5.dp, BrandGreen, RoundedCornerShape(14.dp))
             .padding(18.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = "Active game in progress",
-                color = BrandGreen,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Week ${save.currentWeekIndex} · ${save.dateLabel}",
-                color = TextSecondary,
-                fontSize = 12.sp
-            )
-        }
+        Text(
+            text = "Active game in progress",
+            color = BrandGreen,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = "${save.dateLabel} · Week ${save.currentWeekIndex}",
+            color = TextSecondary,
+            fontSize = 12.sp
+        )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = save.gameName,
@@ -472,9 +495,12 @@ private fun GlobalRankingCard(
     fallbackPlayerName: String,
     fallbackEarningsUsd: Double
 ) {
-    val entries = if (leaderboard.isNotEmpty()) {
-        leaderboard
-    } else if (currentUserId != null) {
+    val visibleLeaderboard = leaderboard.filterNot {
+        com.hos.games.fundmanager.data.repository.AuthRepository.isTestUser(it.userId, it.playerName)
+    }
+    val entries = if (visibleLeaderboard.isNotEmpty()) {
+        visibleLeaderboard
+    } else if (currentUserId != null && !com.hos.games.fundmanager.data.repository.AuthRepository.isTestUser(currentUserId, fallbackPlayerName)) {
         listOf(
             LeaderboardEntry(
                 userId = currentUserId,
@@ -664,7 +690,7 @@ private fun LockedOfferCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "${riskLabelFor(offer.riskAppetite)}, salary ${formatSalaryShort(offer.salaryAnnualUsd)}",
+                text = "${difficultyLabelFor(offer.difficulty)}, salary ${formatSalaryShort(offer.salaryAnnualUsd)}",
                 color = mutedSubtle,
                 fontSize = 13.sp
             )
@@ -673,9 +699,9 @@ private fun LockedOfferCard(
 }
 
 @Composable
-internal fun RiskSegmentBar(activeSegments: Int, activeColor: Color) {
+internal fun RiskSegmentBar(activeSegments: Int, activeColor: Color, maxSegments: Int = 4) {
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        for (i in 1..4) {
+        for (i in 1..maxSegments) {
             Box(
                 modifier = Modifier
                     .width(22.dp)
@@ -691,6 +717,24 @@ private fun formatCompactEarnings(usd: Double): String = when {
     usd >= 1_000_000.0 -> String.format(java.util.Locale.US, "$%.1fM", usd / 1_000_000.0)
     usd >= 1_000.0 -> String.format(java.util.Locale.US, "$%.0fK", usd / 1_000.0)
     else -> String.format(java.util.Locale.US, "$%.0f", usd)
+}
+
+internal fun difficultyColorFor(difficulty: String): Color = when (difficulty.uppercase()) {
+    "EASY" -> BrandGreen
+    "MEDIUM" -> AmberWarning
+    else -> ErrorRed
+}
+
+internal fun difficultySegmentsFor(difficulty: String): Int = when (difficulty.uppercase()) {
+    "EASY" -> 1
+    "MEDIUM" -> 2
+    else -> 3
+}
+
+internal fun difficultyLabelFor(difficulty: String): String = when (difficulty.uppercase()) {
+    "EASY" -> "Easy"
+    "MEDIUM" -> "Medium"
+    else -> "Hard"
 }
 
 internal fun riskColorFor(riskAppetite: String): Color = when (riskAppetite) {

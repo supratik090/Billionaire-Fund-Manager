@@ -1,8 +1,15 @@
 package com.hos.games.fundmanager.ui.main
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +33,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,19 +43,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hos.games.fundmanager.data.repository.MarketInstrument
+import com.hos.games.fundmanager.ui.board.HapticsHelper
 import com.hos.games.fundmanager.ui.theme.AmberWarning
 import com.hos.games.fundmanager.ui.theme.BrandGreen
 import com.hos.games.fundmanager.ui.theme.ErrorRed
 import com.hos.games.fundmanager.ui.theme.GreenOnPrimary
+import com.hos.games.fundmanager.ui.theme.PureBlack
 import com.hos.games.fundmanager.ui.theme.TextPrimary
 import com.hos.games.fundmanager.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,6 +78,7 @@ fun TradeOrderBottomSheet(
     gameViewModel: GameViewModel,
     editingOrder: PendingOrder? = null,
     suggestedUnits: Long? = null,
+    advisorEmployeeId: String? = null,
     onDismiss: () -> Unit,
     onOrderExecuted: () -> Unit
 ) {
@@ -80,11 +102,14 @@ fun TradeOrderBottomSheet(
             }
         )
     }
+    var selectedExitWeeks by remember(editingOrder) {
+        mutableStateOf(editingOrder?.exitTimelineWeeks)
+    }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     val units = if (isProperty) 1L else (quantityText.toLongOrNull() ?: 0L)
     val estimatedTotal = units * currentPrice
-    val (preCheckPassed, preCheckMessage) = gameViewModel.preTradeCheck(instrument, selectedType, units)
+    val preCheck = gameViewModel.preTradeCheck(instrument, selectedType, units, editingOrder?.id)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -136,15 +161,18 @@ fun TradeOrderBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Buy / Sell / Short selector (no Short for outright Property)
+            // Buy / Sell / Short selector (no Short for outright Property or Options)
             if (editingOrder == null) {
-                val options = if (isProperty) {
-                    listOf(
+                val options = when {
+                    isProperty -> listOf(
                         TradeType.BUY to "Buy outright",
                         TradeType.SELL to "Sell outright"
                     )
-                } else {
-                    listOf(
+                    instrument.assetClass == AssetClassType.OPTIONS -> listOf(
+                        TradeType.BUY to "Buy option",
+                        TradeType.SELL to "Close option"
+                    )
+                    else -> listOf(
                         TradeType.BUY to "Buy",
                         TradeType.SELL to "Sell",
                         TradeType.SHORT to "Short"
@@ -329,6 +357,45 @@ fun TradeOrderBottomSheet(
                 }
             }
 
+            if (selectedType != TradeType.SELL) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "Exit timeline tag",
+                    color = TextSecondary,
+                    fontSize = 13.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(null, 5, 10, 15, 20).forEach { w ->
+                        val active = selectedExitWeeks == w
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) BrandGreen else Color(0xFF171A20))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (active) BrandGreen else Color(0xFF282D36),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .clickable { selectedExitWeeks = w }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = if (w == null) "None" else "${w}w",
+                                color = if (active) GreenOnPrimary else TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
 
             // Pre-trade check box
@@ -346,13 +413,52 @@ fun TradeOrderBottomSheet(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = preCheckMessage,
-                    color = if (preCheckPassed) BrandGreen else AmberWarning,
+                    text = preCheck.limitMessage,
+                    color = if (preCheck.limitPassed) BrandGreen else AmberWarning,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = preCheck.cashMessage,
+                    color = when {
+                        units <= 0L -> TextSecondary
+                        preCheck.cashPassed -> BrandGreen
+                        else -> AmberWarning
+                    },
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                val cashAfter = preCheck.cashAfterTradeUsd
+                val cashAfterFormatted = if (cashAfter < 0.0) {
+                    "-${GameViewModel.formatCurrency(-cashAfter)}"
+                } else {
+                    GameViewModel.formatCurrency(cashAfter)
+                }
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Cash balance after trade",
+                        color = TextSecondary,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = cashAfterFormatted,
+                        color = when {
+                            cashAfter < 0.0 -> ErrorRed
+                            units > 0L -> TextPrimary
+                            else -> TextSecondary
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
             if (errorText != null) {
@@ -366,33 +472,152 @@ fun TradeOrderBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            Button(
-                onClick = {
-                    val err = if (editingOrder != null) {
-                        gameViewModel.updatePendingOrder(editingOrder.id, units)
-                    } else {
-                        gameViewModel.queueOrder(instrument, selectedType, units)
+            val context = LocalContext.current
+            val density = LocalDensity.current
+            val reducedMotion = remember { HapticsHelper.isReducedMotionEnabled(context) }
+            var orderPlacedAnimating by remember { mutableStateOf(false) }
+            var skippedOrderAnim by remember { mutableStateOf(false) }
+
+            val btnScale = remember { Animatable(1f) }
+            val tickProgress = remember { Animatable(0f) }
+            val chipFlight = remember { Animatable(0f) }
+
+            DisposableEffect(Unit) {
+                onDispose { HapticsHelper.cancel(context) }
+            }
+
+            LaunchedEffect(orderPlacedAnimating, skippedOrderAnim) {
+                if (!orderPlacedAnimating) return@LaunchedEffect
+                if (reducedMotion || skippedOrderAnim) {
+                    delay(if (reducedMotion) 150 else 0)
+                    onOrderExecuted()
+                    return@LaunchedEffect
+                }
+                // 0ms: Confirm button presses to 0.96 over 80ms + 20ms tap
+                HapticsHelper.vibrateOneShot(context, 20)
+                btnScale.animateTo(0.96f, tween(80, easing = FastOutLinearInEasing))
+
+                // 80ms: Green tick draws inside a circle over 300ms
+                tickProgress.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+
+                // 450ms: Small order chip flies in a curve to the Orders tab over 450ms
+                delay(70)
+                chipFlight.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+                onOrderExecuted()
+            }
+
+            if (!orderPlacedAnimating) {
+                Button(
+                    onClick = {
+                        val err = if (editingOrder != null) {
+                            gameViewModel.updatePendingOrder(editingOrder.id, units, selectedExitWeeks)
+                        } else {
+                            gameViewModel.queueOrder(instrument, selectedType, units, selectedExitWeeks, advisorEmployeeId)
+                        }
+                        if (err != null) {
+                            errorText = err
+                        } else {
+                            orderPlacedAnimating = true
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BrandGreen,
+                        contentColor = GreenOnPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .graphicsLayer {
+                            scaleX = btnScale.value
+                            scaleY = btnScale.value
+                        }
+                ) {
+                    Text(
+                        text = "Review order",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            HapticsHelper.cancel(context)
+                            skippedOrderAnim = true
+                        }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(BrandGreen.copy(alpha = 0.16f))
+                                .border(1.5.dp, BrandGreen, CircleShape)
+                        ) {
+                            Canvas(modifier = Modifier.size(20.dp)) {
+                                val path = Path().apply {
+                                    moveTo(size.width * 0.2f, size.height * 0.52f)
+                                    lineTo(size.width * 0.42f, size.height * 0.74f)
+                                    lineTo(size.width * 0.82f, size.height * 0.28f)
+                                }
+                                val pm = PathMeasure()
+                                pm.setPath(path, false)
+                                val seg = Path()
+                                pm.getSegment(0f, pm.length * tickProgress.value, seg, true)
+                                drawPath(
+                                    path = seg,
+                                    color = BrandGreen,
+                                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Order queued",
+                            color = BrandGreen,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    if (err != null) {
-                        errorText = err
-                    } else {
-                        onOrderExecuted()
+
+                    // Flying order chip curving toward Orders tab
+                    if (chipFlight.value > 0f) {
+                        val t = chipFlight.value
+                        val dx = with(density) { (-95).dp.toPx() } * t
+                        val dy = with(density) { (-65).dp.toPx() } * (t * (1f - t) * 4f) +
+                            with(density) { 120.dp.toPx() } * t
+                        Box(
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    translationX = dx
+                                    translationY = dy
+                                    scaleX = 1f - 0.35f * t
+                                    scaleY = 1f - 0.35f * t
+                                    alpha = (1f - t * 0.8f).coerceIn(0f, 1f)
+                                }
+                                .clip(RoundedCornerShape(50))
+                                .background(BrandGreen)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = instrument.ticker,
+                                color = PureBlack,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
-                },
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BrandGreen,
-                    contentColor = GreenOnPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Text(
-                    text = "Review order",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                }
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

@@ -47,6 +47,9 @@ class MarketDataRepository(private val context: Context) {
     @Volatile
     private var canonicalWeeksCache: List<String>? = null
 
+    fun loadTeamRosterJson(): String =
+        context.assets.open("team_roster.json").bufferedReader().use { it.readText() }
+
     suspend fun loadIfNeeded() = loadMutex.withLock {
         withContext(Dispatchers.IO) {
             if (instrumentsCache != null && weeklyPricesCache != null) return@withContext

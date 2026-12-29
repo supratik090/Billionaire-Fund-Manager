@@ -16,6 +16,7 @@ data class JobOfferEntity(
     val targetAnnualReturnPct: Double,
     val termYears: Int,
     val riskAppetite: String,
+    val difficulty: String = "EASY",
     val salaryAnnualUsd: Long,
     val bonusRatePct: Double,
     val unlockStarsRequired: Int,

@@ -41,6 +41,7 @@ class JobOfferRepository(
                     targetAnnualReturnPct = obj.getDouble("targetAnnualReturnPct"),
                     termYears = obj.getInt("termYears"),
                     riskAppetite = obj.getString("riskAppetite"),
+                    difficulty = obj.optString("difficulty", "EASY"),
                     salaryAnnualUsd = obj.getLong("salaryAnnualUsd"),
                     bonusRatePct = obj.getDouble("bonusRatePct"),
                     unlockStarsRequired = obj.getInt("unlockStarsRequired"),

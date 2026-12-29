@@ -193,6 +193,193 @@ fun AssetDetailBottomSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
+            // Research Price Forecast Table (2, 5, 10, 15 weeks)
+            val outageActive = gameViewModel.isResearchAndRiskOutageActive()
+            val forecastAvailable = gameViewModel.isResearchForecastAvailableFor(instrument.id)
+            val forecasts = gameViewModel.researchPriceForecastsFor(instrument.id)
+            Text(
+                text = "Research price forecast",
+                color = TextPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (outageActive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0D1014))
+                        .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(12.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "Research & Risk systems are currently offline due to an active outage.",
+                        color = TextSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+            } else if (!forecastAvailable) {
+                val covPct = gameViewModel.researchCoveragePctForLevel()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0D1014))
+                        .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(12.dp))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "Research forecast is unavailable for this asset at Level ${gameViewModel.researchLevel} ($covPct% market coverage). Upgrade Research to expand coverage.",
+                        color = TextSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0D1014))
+                        .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        Text(
+                            text = "Horizon",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Est. price",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Change",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    HorizontalDivider(color = Color(0xFF1F242B), thickness = 1.dp)
+                    forecasts.forEachIndexed { idx, item ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "${item.weeksAhead} weeks",
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (item.isUnlocked && item.projectedPriceUsd != null && item.projectedChangePct != null) {
+                                val chg = item.projectedChangePct
+                                val chgColor = when {
+                                    chg > 0.0 -> BrandGreen
+                                    chg < 0.0 -> ErrorRed
+                                    else -> TextSecondary
+                                }
+                                Text(
+                                    text = String.format(Locale.US, "$%,.2f", item.projectedPriceUsd),
+                                    color = TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%+.1f%%", chg),
+                                    color = chgColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Text(
+                                    text = "Locked",
+                                    color = TextSecondary,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "Lv ${item.requiredLevel}+",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                        if (idx < forecasts.lastIndex) {
+                            HorizontalDivider(color = Color(0xFF1A1E24), thickness = 1.dp)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Forecasts are research estimates and may not be accurate.",
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Risk information row
+            val (riskFlag, riskReason) = gameViewModel.riskInfoForDetail(instrument)
+            val riskColor = colorForRiskFlag(riskFlag)
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF0D1014))
+                    .border(1.dp, riskColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Risk information",
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = riskReason,
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(riskColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = riskFlag.label,
+                        color = riskColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
             // Your trades
             Text(
                 text = "Your trades",

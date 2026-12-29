@@ -4,16 +4,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -38,6 +54,7 @@ import com.hos.games.fundmanager.ui.offers.JobOffersViewModel
 import com.hos.games.fundmanager.ui.theme.BrandGreen
 import com.hos.games.fundmanager.ui.theme.FundManagerTheme
 import com.hos.games.fundmanager.ui.theme.PureBlack
+import com.hos.games.fundmanager.ui.theme.TextPrimary
 
 object Routes {
     const val LOGIN = "login"
@@ -126,12 +143,14 @@ class MainActivity : ComponentActivity() {
                             CircularProgressIndicator(color = BrandGreen)
                         }
                     } else {
+                        var isLoadingGame by remember { mutableStateOf(false) }
                         val startRoute = if (authViewModel.currentUser != null) {
                             Routes.JOB_OFFERS
                         } else {
                             Routes.LOGIN
                         }
 
+                        Box(modifier = Modifier.fillMaxSize()) {
                         NavHost(
                             navController = navController,
                             startDestination = startRoute
@@ -191,7 +210,9 @@ class MainActivity : ComponentActivity() {
                                     careerSkills = gameViewModel.getCareerSkills(),
                                     boardMeetingsSurvived = gameViewModel.totalBoardMeetingsSurvived(),
                                     onContinueSavedGame = {
+                                        isLoadingGame = true
                                         gameViewModel.resumeSavedGame {
+                                            isLoadingGame = false
                                             navController.navigate(Routes.MAIN_DASHBOARD)
                                         }
                                     },
@@ -219,7 +240,9 @@ class MainActivity : ComponentActivity() {
                                         playerStars = offersViewModel.playerStars,
                                         onBack = { navController.popBackStack() },
                                         onAcceptOffer = { accepted ->
+                                            isLoadingGame = true
                                             offersViewModel.acceptOffer(accepted) {
+                                                isLoadingGame = false
                                                 navController.navigate(Routes.FIRST_BOARD_MEETING) {
                                                     popUpTo(Routes.JOB_OFFERS) { inclusive = false }
                                                 }
@@ -265,9 +288,50 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                        if (isLoadingGame) {
+                            BullGameLoadingOverlay()
+                        }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun BullGameLoadingOverlay() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PureBlack.copy(alpha = 0.88f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    color = BrandGreen,
+                    strokeWidth = 3.5.dp,
+                    modifier = Modifier.size(92.dp)
+                )
+                Image(
+                    painter = painterResource(id = R.drawable.bull_logo),
+                    contentDescription = "Billionaire Fund logo",
+                    modifier = Modifier.size(54.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Loading game...",
+                color = TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

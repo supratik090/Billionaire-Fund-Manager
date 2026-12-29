@@ -99,6 +99,10 @@ class ObjectiveRepository(
             chosen: List<ObjectiveEntity>,
             currentAllocatedWeight: Double
         ): Boolean {
+            // Max 2 directional (SPECIFIC_TRADE) objectives per quarter
+            val directionalCount = chosen.count { it.groupName == "SPECIFIC_TRADE" }
+            if (candidate.groupName == "SPECIFIC_TRADE" && directionalCount >= 2) return false
+
             // Keep at least 40% buffer: specific allocation mandates cannot exceed 60% of capital
             val candWeight = requiredCapitalWeight(candidate)
             if (currentAllocatedWeight + candWeight > 0.6001) return false
@@ -176,14 +180,18 @@ class ObjectiveRepository(
             pool: List<ObjectiveEntity>,
             existing: List<ObjectiveEntity>,
             riskAppetite: String,
-            totalCount: Int = 5
+            totalCount: Int = 5,
+            marketFilter: ((ObjectiveEntity) -> Boolean)? = null
         ): List<ObjectiveEntity> {
             val officeRank = rankMap[riskAppetite] ?: 1
             val chosen = existing.toMutableList()
             var allocatedWeight = chosen.sumOf { requiredCapitalWeight(it) }
 
             val candidates = pool
-                .filter { (rankMap[it.minRiskLevel] ?: 1) <= officeRank }
+                .filter {
+                    (rankMap[it.minRiskLevel] ?: 1) <= officeRank &&
+                        (marketFilter == null || marketFilter(it))
+                }
                 .shuffled()
 
             for (cand in candidates) {
@@ -191,6 +199,20 @@ class ObjectiveRepository(
                 if (isCompatible(cand, chosen, allocatedWeight)) {
                     chosen.add(cand)
                     allocatedWeight += requiredCapitalWeight(cand)
+                }
+            }
+
+            // Fallback: fill remaining slots with non-directional PORTFOLIO_MIX objectives if strict filter left < totalCount
+            if (chosen.size < totalCount) {
+                val fallback = pool
+                    .filter { (rankMap[it.minRiskLevel] ?: 1) <= officeRank && it.groupName != "SPECIFIC_TRADE" }
+                    .shuffled()
+                for (cand in fallback) {
+                    if (chosen.size >= totalCount) break
+                    if (isCompatible(cand, chosen, allocatedWeight)) {
+                        chosen.add(cand)
+                        allocatedWeight += requiredCapitalWeight(cand)
+                    }
                 }
             }
             return chosen

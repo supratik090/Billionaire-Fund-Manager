@@ -31,7 +31,29 @@ class FirebaseUserSync(private val context: Context) {
             }
         }.getOrNull()
 
+    suspend fun doesPlayerNameExist(normalizedName: String): Boolean {
+        val db = firestore ?: return false
+        return runCatching {
+            val snap = db.collection("users")
+                .whereEqualTo("playerNameNormalized", normalizedName)
+                .limit(1)
+                .get()
+                .await()
+            if (!snap.isEmpty) {
+                true
+            } else {
+                val allSnap = db.collection("users").get().await()
+                allSnap.documents.any { doc ->
+                    doc.getString("playerName")?.trim()?.lowercase() == normalizedName
+                }
+            }
+        }.onFailure { err ->
+            Log.w("FirebaseUserSync", "Player name check failed: ${err.message}")
+        }.getOrDefault(false)
+    }
+
     suspend fun upsertUserCredentials(profile: UserProfileEntity) {
+        if (com.hos.games.fundmanager.data.repository.AuthRepository.isTestUser(profile.userId, profile.playerName)) return
         val db = firestore ?: return
         val payload = hashMapOf(
             "userId" to profile.userId,
@@ -66,6 +88,7 @@ class FirebaseUserSync(private val context: Context) {
         boardConfidence: Int,
         isActive: Boolean
     ) {
+        if (com.hos.games.fundmanager.data.repository.AuthRepository.isTestUser(userId, playerName)) return
         val db = firestore ?: return
         val payload = hashMapOf(
             "playerName" to playerName,
@@ -97,11 +120,15 @@ class FirebaseUserSync(private val context: Context) {
             val snap = db.collection("users").get().await()
             snap.documents.mapNotNull { doc ->
                 val name = doc.getString("playerName") ?: return@mapNotNull null
+                val uid = doc.getString("userId") ?: doc.id
+                if (com.hos.games.fundmanager.data.repository.AuthRepository.isTestUser(uid, name)) {
+                    return@mapNotNull null
+                }
                 val career = doc.getDouble("careerEarningsUsd")
                     ?: doc.getDouble("totalPersonalEarningsUsd")
                     ?: 0.0
                 LeaderboardEntry(
-                    userId = doc.getString("userId") ?: doc.id,
+                    userId = uid,
                     playerName = name,
                     careerEarningsUsd = career,
                     currentGameName = doc.getString("currentGameName") ?: "",

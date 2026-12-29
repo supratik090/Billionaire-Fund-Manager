@@ -26,8 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -45,6 +48,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +79,10 @@ fun OrdersTabScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<AssetClassType?>(null) }
     var selectedCountry by remember { mutableStateOf<String?>(null) }
+    var completedFilter by remember { mutableStateOf<AssetClassType?>(null) }
+    var selectedOptType by remember { mutableStateOf(OptionType.CALL) }
+    var selectedOptStrikeOffset by remember { mutableStateOf(0) }
+    var selectedOptExpiry by remember { mutableStateOf(10) }
 
     val filterChips: List<Pair<String, AssetClassType?>> = listOf(
         "All" to null,
@@ -81,6 +90,7 @@ fun OrdersTabScreen(
         "Bonds" to AssetClassType.BONDS,
         "Property" to AssetClassType.PROPERTY,
         "Commodities" to AssetClassType.COMMODITIES,
+        "Options" to AssetClassType.OPTIONS,
         "Crypto" to AssetClassType.CRYPTO,
         "FX" to AssetClassType.FX,
         "Business" to AssetClassType.BUSINESS,
@@ -98,8 +108,13 @@ fun OrdersTabScreen(
         "Singapore" to "SINGAPORE"
     )
 
-    val filteredInstruments = gameViewModel.instruments.filter { inst ->
-        val matchesClass = selectedFilter == null || inst.assetClass == selectedFilter
+    val baseOrderPool = if (selectedFilter == AssetClassType.OPTIONS) {
+        gameViewModel.optionEligibleUnderlyings()
+    } else {
+        gameViewModel.instruments
+    }
+    val filteredInstruments = baseOrderPool.filter { inst ->
+        val matchesClass = selectedFilter == null || selectedFilter == AssetClassType.OPTIONS || inst.assetClass == selectedFilter
         val matchesCountry = selectedCountry == null || inst.country.equals(selectedCountry, ignoreCase = true)
         val q = searchQuery.trim().lowercase()
         val matchesQuery = q.isEmpty() ||
@@ -109,99 +124,19 @@ fun OrdersTabScreen(
         matchesClass && matchesCountry && matchesQuery
     }
 
+    val completedTrades = gameViewModel.trades
+        .filter { trade ->
+            val inst = gameViewModel.instruments.firstOrNull { it.id == trade.instrumentId }
+            completedFilter == null || inst?.assetClass == completedFilter
+        }
+        .sortedBy { it.weekIndex }
+
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         modifier = Modifier
             .fillMaxSize()
             .background(PureBlack)
     ) {
-        // Persistent Office Header
-        item {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = offer?.officeName ?: "Family Office",
-                    color = TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF171A20))
-                        .border(1.dp, Color(0xFF282D36), CircleShape)
-                        .clickable(onClick = onExitToOffers)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ExitToApp,
-                        contentDescription = "Exit to job offers",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column {
-                    Text(
-                        text = gameViewModel.currentFullDateLabel(),
-                        color = TextSecondary,
-                        fontSize = 14.sp
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    val isLowConf = gameViewModel.boardConfidence < 50
-                    Text(
-                        text = buildAnnotatedString {
-                            append("Board confidence ")
-                            withStyle(
-                                SpanStyle(
-                                    color = if (isLowConf) ErrorRed else AmberWarning,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            ) {
-                                append("${gameViewModel.boardConfidence}/100")
-                            }
-                            if (isLowConf) {
-                                withStyle(SpanStyle(color = ErrorRed, fontWeight = FontWeight.SemiBold)) {
-                                    append(" · Low confidence")
-                                }
-                            }
-                        },
-                        color = TextSecondary,
-                        fontSize = 14.sp
-                    )
-                }
-                Button(
-                    onClick = { gameViewModel.advanceOneWeek() },
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BrandGreen,
-                        contentColor = GreenOnPrimary
-                    )
-                ) {
-                    Text(
-                        text = "Next",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = DarkDivider, thickness = 1.dp)
-            Spacer(modifier = Modifier.height(18.dp))
-        }
-
         // Pending Orders Header
         item {
             Text(
@@ -232,11 +167,13 @@ fun OrdersTabScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         } else {
-            items(pending, key = { it.id }) { order ->
+            val pendingDisplay = gameViewModel.orderedPendingOrdersWithFunding()
+            items(pendingDisplay, key = { it.order.id }) { item ->
                 PendingOrderCard(
-                    order = order,
-                    onEdit = { onEditPendingOrder(order) },
-                    onCancel = { gameViewModel.cancelPendingOrder(order.id) }
+                    order = item.order,
+                    hasInsufficientFunds = item.hasInsufficientFunds,
+                    onEdit = { onEditPendingOrder(item.order) },
+                    onCancel = { gameViewModel.cancelPendingOrder(item.order.id) }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -282,74 +219,161 @@ fun OrdersTabScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            var showClassDropdown by remember { mutableStateOf(false) }
+            var showCountryDropdown by remember { mutableStateOf(false) }
+            val selectedClassLabel = if (selectedFilter == null) {
+                "All assets"
+            } else {
+                filterChips.firstOrNull { it.second == selectedFilter }?.first ?: "All assets"
+            }
+            val selectedCountryLabel = if (selectedCountry == null) {
+                "All countries"
+            } else {
+                countryChips.firstOrNull { it.second == selectedCountry }?.first ?: "All countries"
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                filterChips.forEach { (label, cls) ->
-                    val selected = selectedFilter == cls
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) Color.White else Color.Transparent)
-                            .border(
-                                width = 1.dp,
-                                color = if (selected) Color.White else Color(0xFF2C313A),
-                                shape = RoundedCornerShape(50)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Asset class",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF111419))
+                                .border(1.dp, Color(0xFF222730), RoundedCornerShape(12.dp))
+                                .clickable { showClassDropdown = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = selectedClassLabel,
+                                color = TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            .clickable { selectedFilter = cls }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (selected) Color.Black else TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        )
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Select asset class",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showClassDropdown,
+                            onDismissRequest = { showClassDropdown = false },
+                            containerColor = Color(0xFF16191F)
+                        ) {
+                            filterChips.forEach { (label, cls) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (cls == null) "All assets" else label,
+                                            color = if (selectedFilter == cls) BrandGreen else TextPrimary,
+                                            fontWeight = if (selectedFilter == cls) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedFilter = cls
+                                        showClassDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Country",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF111419))
+                                .border(1.dp, Color(0xFF222730), RoundedCornerShape(12.dp))
+                                .clickable { showCountryDropdown = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = selectedCountryLabel,
+                                color = TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Select country",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showCountryDropdown,
+                            onDismissRequest = { showCountryDropdown = false },
+                            containerColor = Color(0xFF16191F)
+                        ) {
+                            countryChips.forEach { (label, code) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (code == null) "All countries" else label,
+                                            color = if (selectedCountry == code) BrandGreen else TextPrimary,
+                                            fontWeight = if (selectedCountry == code) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedCountry = code
+                                        showCountryDropdown = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+        }
 
-            Text(
-                text = "Country",
-                color = TextSecondary,
-                fontSize = 13.sp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-            ) {
-                countryChips.forEach { (label, code) ->
-                    val selected = selectedCountry == code
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) Color.White else Color.Transparent)
-                            .border(
-                                width = 1.dp,
-                                color = if (selected) Color.White else Color(0xFF2C313A),
-                                shape = RoundedCornerShape(50)
-                            )
-                            .clickable { selectedCountry = code }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (selected) Color.Black else TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
+        if (selectedFilter == AssetClassType.OPTIONS) {
+            item {
+                OptionsFilterCard(
+                    selectedType = selectedOptType,
+                    onSelectType = { selectedOptType = it },
+                    selectedStrikeOffset = selectedOptStrikeOffset,
+                    onSelectStrikeOffset = { selectedOptStrikeOffset = it },
+                    selectedExpiryWeeks = selectedOptExpiry,
+                    onSelectExpiryWeeks = { selectedOptExpiry = it }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                val strikeSummary = if (selectedOptStrikeOffset == 0) {
+                    "at the money"
+                } else {
+                    String.format(Locale.US, "%+d%% strike", selectedOptStrikeOffset)
                 }
+                Text(
+                    text = "${selectedOptType.label} options · $selectedOptExpiry weeks · $strikeSummary",
+                    color = TextSecondary,
+                    fontSize = 13.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
         }
 
         if (filteredInstruments.isEmpty()) {
@@ -362,16 +386,85 @@ fun OrdersTabScreen(
                 )
             }
         } else {
-            items(filteredInstruments, key = { it.id }) { inst ->
+            items(filteredInstruments, key = { it.id }) { rawInst ->
+                val inst = if (selectedFilter == AssetClassType.OPTIONS) {
+                    gameViewModel.buildOptionInstrument(rawInst, selectedOptType, selectedOptStrikeOffset, selectedOptExpiry)
+                } else {
+                    rawInst
+                }
                 val price = gameViewModel.currentPriceFor(inst.id)
-                val held = gameViewModel.holdingFor(inst.id)?.units ?: 0L
+                val holding = gameViewModel.holdingFor(inst.id)
+                val held = holding?.units ?: 0L
+                val isShort = holding?.isShort == true
                 NewOrderAssetRow(
                     instrument = inst,
                     priceUsd = price,
                     heldUnits = held,
+                    isShort = isShort,
                     onRowClick = { onAssetClick(inst) },
                     onTradeClick = { onTradeClick(inst) }
                 )
+            }
+        }
+
+        // Completed Orders Section (ascending order by date)
+        item {
+            Spacer(modifier = Modifier.height(26.dp))
+            Text(
+                text = "Completed orders (${completedTrades.size})",
+                color = TextPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                filterChips.forEach { (label, cls) ->
+                    val selected = completedFilter == cls
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) Color.White else Color.Transparent)
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) Color.White else Color(0xFF2C313A),
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { completedFilter = cls }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) PureBlack else TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        if (completedTrades.isEmpty()) {
+            item {
+                Text(
+                    text = if (completedFilter == null) {
+                        "No completed orders yet."
+                    } else {
+                        "No completed orders in this asset class."
+                    },
+                    color = TextSecondary,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(vertical = 12.dp)
+                )
+            }
+        } else {
+            items(completedTrades) { trade ->
+                val inst = gameViewModel.instruments.firstOrNull { it.id == trade.instrumentId }
+                CompletedOrderRow(trade = trade, instrument = inst)
             }
         }
     }
@@ -380,14 +473,19 @@ fun OrdersTabScreen(
 @Composable
 private fun PendingOrderCard(
     order: PendingOrder,
+    hasInsufficientFunds: Boolean = false,
     onEdit: () -> Unit,
     onCancel: () -> Unit
 ) {
     val shortPurple = Color(0xFFB378FF)
-    val titleColor = when (order.type) {
-        TradeType.BUY -> BrandGreen
-        TradeType.SELL -> ErrorRed
-        TradeType.SHORT -> shortPurple
+    val titleColor = if (hasInsufficientFunds) {
+        ErrorRed
+    } else {
+        when (order.type) {
+            TradeType.BUY -> BrandGreen
+            TradeType.SELL -> ErrorRed
+            TradeType.SHORT -> shortPurple
+        }
     }
     val verb = when (order.type) {
         TradeType.BUY -> "Buy"
@@ -395,25 +493,33 @@ private fun PendingOrderCard(
         TradeType.SHORT -> "Short"
     }
     val estTotal = order.units * order.estimatedPriceUsd
+    val strike = if (hasInsufficientFunds) TextDecoration.LineThrough else TextDecoration.None
 
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF111317))
-            .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(14.dp))
+            .border(
+                1.dp,
+                if (hasInsufficientFunds) ErrorRed.copy(alpha = 0.7f) else Color(0xFF1F242B),
+                RoundedCornerShape(14.dp)
+            )
             .padding(16.dp)
     ) {
-        RegionBadge(country = order.instrument.country, size = 38.dp)
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            RegionBadge(country = order.instrument.country, size = 38.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "$verb ${order.instrument.name}",
                 color = titleColor,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                textDecoration = strike
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -433,24 +539,46 @@ private fun PendingOrderCard(
                         GameViewModel.formatCurrency(estTotal)
                     )
                 },
-                color = TextSecondary,
+                color = if (hasInsufficientFunds) ErrorRed.copy(alpha = 0.85f) else TextSecondary,
                 fontSize = 13.sp,
-                lineHeight = 18.sp
+                lineHeight = 18.sp,
+                textDecoration = strike
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (order.remainingWeeks > 1) {
-                    "Settles in ${order.remainingWeeks} weeks"
-                } else {
-                    "Runs next week"
+                text = buildString {
+                    append(
+                        if (order.remainingWeeks > 1) {
+                            "Settles in ${order.remainingWeeks} weeks"
+                        } else {
+                            "Runs next week"
+                        }
+                    )
+                    if (order.exitTimelineWeeks != null) {
+                        append(" • Exit tag: ${order.exitTimelineWeeks}w")
+                    }
                 },
-                color = AmberWarning,
+                color = if (hasInsufficientFunds) ErrorRed else AmberWarning,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium
             )
+            if (hasInsufficientFunds) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "No funds available — won't execute unless financed by a sale",
+                    color = ErrorRed,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            }
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -482,6 +610,7 @@ private fun PendingOrderCard(
                 )
             }
         }
+        }
     }
 }
 
@@ -490,6 +619,7 @@ private fun NewOrderAssetRow(
     instrument: MarketInstrument,
     priceUsd: Double,
     heldUnits: Long,
+    isShort: Boolean = false,
     onRowClick: () -> Unit,
     onTradeClick: () -> Unit
 ) {
@@ -506,28 +636,43 @@ private fun NewOrderAssetRow(
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = instrument.name,
+                    text = if (isShort && heldUnits > 0L) "${instrument.name} (Short)" else instrument.name,
                     color = TextPrimary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                val sub = if (instrument.assetClass == AssetClassType.PROPERTY) {
-                    val valLabel = GameViewModel.formatCurrency(priceUsd)
-                    val rentLabel = GameViewModel.formatCurrency(instrument.annualRentUsd)
-                    val base = "${instrument.sector} • Value $valLabel • Rent $rentLabel/yr"
-                    if (heldUnits > 0L) "$base • Owned" else base
-                } else {
-                    val priceLabel = String.format(Locale.US, "$%,.0f", priceUsd)
-                    if (heldUnits > 0L) {
-                        String.format(Locale.US, "%s • you hold %,d", priceLabel, heldUnits)
-                    } else {
-                        priceLabel
+                val sub = when (instrument.assetClass) {
+                    AssetClassType.PROPERTY -> {
+                        val valLabel = GameViewModel.formatCurrency(priceUsd)
+                        val rentLabel = GameViewModel.formatCurrency(instrument.annualRentUsd)
+                        val base = "${instrument.sector} • Value $valLabel • Rent $rentLabel/yr"
+                        if (heldUnits > 0L) "$base • Owned" else base
+                    }
+                    AssetClassType.OPTIONS -> {
+                        val premLabel = if (priceUsd >= 10.0) {
+                            String.format(Locale.US, "Premium $%,.0f", priceUsd)
+                        } else {
+                            String.format(Locale.US, "Premium $%.2f", priceUsd)
+                        }
+                        if (heldUnits > 0L) String.format(Locale.US, "%s • you hold %,d", premLabel, heldUnits) else premLabel
+                    }
+                    else -> {
+                        val priceLabel = String.format(Locale.US, "$%,.0f", priceUsd)
+                        if (heldUnits > 0L) {
+                            if (isShort) {
+                                String.format(Locale.US, "%s • short %,d", priceLabel, heldUnits)
+                            } else {
+                                String.format(Locale.US, "%s • you hold %,d", priceLabel, heldUnits)
+                            }
+                        } else {
+                            priceLabel
+                        }
                     }
                 }
                 Text(
                     text = sub,
-                    color = TextSecondary,
+                    color = if (isShort && heldUnits > 0L) Color(0xFFB378FF) else TextSecondary,
                     fontSize = 13.sp
                 )
             }
@@ -551,3 +696,202 @@ private fun NewOrderAssetRow(
         HorizontalDivider(color = Color(0xFF1A1E24), thickness = 1.dp)
     }
 }
+
+@Composable
+private fun OptionsFilterCard(
+    selectedType: OptionType,
+    onSelectType: (OptionType) -> Unit,
+    selectedStrikeOffset: Int,
+    onSelectStrikeOffset: (Int) -> Unit,
+    selectedExpiryWeeks: Int,
+    onSelectExpiryWeeks: (Int) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF111419))
+            .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(16.dp))
+            .padding(14.dp)
+    ) {
+        Text(text = "Type", color = TextSecondary, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF060709))
+                .padding(3.dp)
+        ) {
+            OptionType.entries.forEach { t ->
+                val sel = selectedType == t
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) BrandGreen else Color.Transparent)
+                        .clickable { onSelectType(t) }
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(
+                        text = t.label,
+                        color = if (sel) Color.Black else TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = "Expires in (weeks)", color = TextSecondary, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF060709))
+                .padding(3.dp)
+        ) {
+            OptionPricingEngine.EXPIRY_OPTIONS_WEEKS.forEach { w ->
+                val sel = selectedExpiryWeeks == w
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) Color.White else Color.Transparent)
+                        .clickable { onSelectExpiryWeeks(w) }
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "$w",
+                        color = if (sel) Color.Black else TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = "Strike vs current price (ATM = same)", color = TextSecondary, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF060709))
+                .padding(3.dp)
+        ) {
+            OptionPricingEngine.STRIKE_OFFSETS_PCT.forEach { offset ->
+                val sel = selectedStrikeOffset == offset
+                val label = if (offset == 0) "ATM" else String.format(Locale.US, "%+d%%", offset)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (sel) Color.White else Color.Transparent)
+                        .clickable { onSelectStrikeOffset(offset) }
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(
+                        text = label,
+                        color = if (sel) Color.Black else TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletedOrderRow(
+    trade: TradeRecord,
+    instrument: MarketInstrument?
+) {
+    val shortPurple = Color(0xFFB378FF)
+    val actionLabel = when (trade.type) {
+        TradeType.BUY -> "Buy"
+        TradeType.SELL -> "Sell"
+        TradeType.SHORT -> "Short"
+    }
+    val actionColor = when (trade.type) {
+        TradeType.BUY -> BrandGreen
+        TradeType.SELL -> ErrorRed
+        TradeType.SHORT -> shortPurple
+    }
+    val pnl = trade.realizedPnlUsd
+    val pnlFormatted = when {
+        pnl > 0.0 -> "+${GameViewModel.formatCurrency(pnl)}"
+        pnl < 0.0 -> "-${GameViewModel.formatCurrency(-pnl)}"
+        else -> "$0"
+    }
+    val pnlColor = when {
+        pnl > 0.0 -> BrandGreen
+        pnl < 0.0 -> ErrorRed
+        else -> TextSecondary
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp)
+        ) {
+            RegionBadge(country = instrument?.country ?: "GLOBAL", size = 36.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = actionColor, fontWeight = FontWeight.Bold)) {
+                            append(actionLabel)
+                        }
+                        append(" ")
+                        append(instrument?.name ?: trade.instrumentId)
+                    },
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = String.format(
+                        Locale.US,
+                        "%s • %,d units @ $%,.2f",
+                        trade.dateLabel,
+                        trade.units,
+                        trade.priceUsd
+                    ),
+                    color = TextSecondary,
+                    fontSize = 12.sp
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "Realized P&L",
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+                Text(
+                    text = pnlFormatted,
+                    color = pnlColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        HorizontalDivider(color = Color(0xFF1A1E24), thickness = 1.dp)
+    }
+}
+
