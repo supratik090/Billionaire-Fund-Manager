@@ -8,6 +8,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.random.Random
 
 data class MarketInstrument(
     val id: String,
@@ -267,6 +271,13 @@ class MarketDataRepository(private val context: Context) {
             }
         }
 
+        extendMarketTo2037(
+            instruments = instruments,
+            priceMap = priceMap,
+            newsMap = newsMap,
+            targetWeeks = 885
+        )
+
         instrumentsCache = instruments
         weeklyPricesCache = priceMap
         weeklyNewsCache = newsMap
@@ -274,7 +285,151 @@ class MarketDataRepository(private val context: Context) {
         }
     }
 
+    private enum class SynthMacroRegime(val headline: String, val watch: String, val impact: String) {
+        EXPANSION(
+            headline = "Global growth accelerates on capex and productivity gains",
+            watch = "Equities, Industrial Metals & Risk Assets",
+            impact = "Broad risk-on momentum; credit spreads tighten."
+        ),
+        INFLATION_HIKE(
+            headline = "Sticky inflation prompts central banks to signal tighter rates",
+            watch = "10Y Sovereign Yields, Commodities & Cash",
+            impact = "Bond prices & high-multiple equities face rate pressure."
+        ),
+        RECESSION(
+            headline = "Global slowdown triggers flight-to-safety across major markets",
+            watch = "US Treasuries, Gold & Defensive Assets",
+            impact = "Risk-off drawdown across equities and cyclical commodities."
+        ),
+        RECOVERY(
+            headline = "Central bank easing sparks synchronized market rebound",
+            watch = "Equities, Sovereign Bonds & Growth Tech",
+            impact = "Falling yields lift valuations and credit appetite."
+        ),
+        CHOP(
+            headline = "Mixed macro prints keep global markets range-bound and volatile",
+            watch = "Energy, Precious Metals & Selective FX",
+            impact = "Sector rotation dominates as index direction stalls."
+        )
+    }
+
+    /**
+     * Regime-Conditioned Stationary Block Bootstrap (2027-2037, up to [targetWeeks]).
+     * Samples 4-12 week historical blocks jointly across all instruments within the active macro regime
+     * so cross-asset correlations, fat tails, and Research/Risk lookahead remain intact.
+     */
+    private fun extendMarketTo2037(
+        instruments: List<MarketInstrument>,
+        priceMap: MutableMap<String, MutableList<Pair<String, Double>>>,
+        newsMap: MutableMap<String, MutableList<WeeklyNewsItem>>,
+        targetWeeks: Int
+    ) {
+        val spSeries = priceMap["US_IDX_SP500"] ?: return
+        val y10Series = priceMap["US_10Y"]
+        val histCount = spSeries.size
+        if (histCount < 20 || histCount >= targetWeeks) return
+
+        // 1. Classify each historical week (4..histCount-1) into a macro regime
+        val regimeWeeks = SynthMacroRegime.entries.associateWith { mutableListOf<Int>() }
+        for (i in 4 until histCount) {
+            val sp0 = spSeries[i - 4].second
+            val sp1 = spSeries[i].second
+            val spRet4w = if (sp0 > 0.0) (sp1 - sp0) / sp0 else 0.0
+            val yDelta4w = if (y10Series != null && i < y10Series.size) {
+                y10Series[i].second - y10Series[i - 4].second
+            } else 0.0
+
+            val regime = when {
+                spRet4w < -0.02 -> SynthMacroRegime.RECESSION
+                yDelta4w > 0.20 -> SynthMacroRegime.INFLATION_HIKE
+                spRet4w > 0.015 && yDelta4w < -0.10 -> SynthMacroRegime.RECOVERY
+                spRet4w > 0.015 -> SynthMacroRegime.EXPANSION
+                else -> SynthMacroRegime.CHOP
+            }
+            regimeWeeks[regime]?.add(i)
+        }
+        val allFallbackWeeks = (4 until histCount).toList()
+
+        // Track historical stats for stability guardrails (FX/Yield mean reversion & outlier drift cap)
+        val histMaxById = mutableMapOf<String, Double>()
+        val histMedianById = mutableMapOf<String, Double>()
+        val instById = instruments.associateBy { it.id }
+        priceMap.forEach { (id, list) ->
+            if (list.isNotEmpty()) {
+                histMaxById[id] = list.maxOf { it.second }
+                val sorted = list.map { it.second }.sorted()
+                histMedianById[id] = sorted[sorted.size / 2]
+            }
+        }
+
+        val lastDate = runCatching { LocalDate.parse(spSeries.last().first) }.getOrElse { LocalDate.of(2026, 12, 30) }
+        val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
+        val rng = Random(20270106L)
+
+        var currentRegime = SynthMacroRegime.EXPANSION
+        var regimeWeeksLeft = 18
+        var w = histCount
+        while (w < targetWeeks) {
+            if (regimeWeeksLeft <= 0) {
+                currentRegime = when (currentRegime) {
+                    SynthMacroRegime.EXPANSION -> if (rng.nextDouble() < 0.55) SynthMacroRegime.INFLATION_HIKE else SynthMacroRegime.CHOP
+                    SynthMacroRegime.INFLATION_HIKE -> if (rng.nextDouble() < 0.55) SynthMacroRegime.RECESSION else SynthMacroRegime.CHOP
+                    SynthMacroRegime.RECESSION -> SynthMacroRegime.RECOVERY
+                    SynthMacroRegime.RECOVERY -> if (rng.nextDouble() < 0.70) SynthMacroRegime.EXPANSION else SynthMacroRegime.CHOP
+                    SynthMacroRegime.CHOP -> if (rng.nextDouble() < 0.50) SynthMacroRegime.EXPANSION else SynthMacroRegime.RECESSION
+                }
+                regimeWeeksLeft = rng.nextInt(13, 36)
+            }
+
+            val pool = regimeWeeks[currentRegime]?.takeIf { it.isNotEmpty() } ?: allFallbackWeeks
+            val srcStart = pool[rng.nextInt(pool.size)]
+            val blockLen = rng.nextInt(4, 13).coerceAtMost(targetWeeks - w)
+
+            for (step in 0 until blockLen) {
+                val srcIdx = ((srcStart + step - 1) % (histCount - 1)) + 1
+                val curDateStr = lastDate.plusWeeks((w - histCount + 1).toLong()).toString()
+
+                priceMap.forEach { (id, series) ->
+                    if (series.isEmpty()) return@forEach
+                    val prevVal = series.last().second
+                    val inst = instById[id]
+                    val nextVal = if (srcIdx < histCount) {
+                        val hPrev = series[srcIdx - 1].second
+                        val hCurr = series[srcIdx].second
+                        when {
+                            inst?.unitType == "YIELD_PCT" -> {
+                                val delta = (hCurr - hPrev).coerceIn(-0.45, 0.45)
+                                val meanRev = 0.03 * ((histMedianById[id] ?: 3.2) - prevVal)
+                                (prevVal + delta + meanRev).coerceIn(0.25, 7.50)
+                            }
+                            inst?.assetClass == AssetClassType.FX -> {
+                                val rawRet = if (hPrev > 0.0) ((hCurr - hPrev) / hPrev).coerceIn(-0.08, 0.08) else 0.0
+                                val med = (histMedianById[id] ?: prevVal).coerceAtLeast(0.0001)
+                                val meanRev = 0.015 * ((med - prevVal) / med)
+                                (prevVal * (1.0 + rawRet + meanRev)).coerceAtLeast(0.01)
+                            }
+                            else -> {
+                                var rawRet = if (hPrev > 0.0) ((hCurr - hPrev) / hPrev).coerceIn(-0.22, 0.22) else 0.0
+                                val hMax = (histMaxById[id] ?: prevVal).coerceAtLeast(1.0)
+                                if (prevVal > hMax * 3.5 && rawRet > 0.0) {
+                                    rawRet *= 0.72
+                                }
+                                (prevVal * (1.0 + rawRet)).coerceAtLeast(0.01)
+                            }
+                        }
+                    } else {
+                        prevVal
+                    }
+                    series.add(curDateStr to nextVal)
+                }
+                w++
+                regimeWeeksLeft--
+            }
+        }
+    }
+
     fun getNewsForWeek(weekIndex: Int): List<WeeklyNewsItem> {
+        if (weekIndex > 364) return emptyList()
         val weeks = canonicalWeeksCache ?: return emptyList()
         if (weeks.isEmpty()) return emptyList()
         val wdate = weeks[weekIndex.coerceIn(0, weeks.lastIndex)]

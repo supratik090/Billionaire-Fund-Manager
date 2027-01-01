@@ -76,13 +76,17 @@ private val ChairmanGold = Color(0xFFE5C158)
 @Composable
 fun EndOfGameDialog(
     state: GameEndState,
+    playerName: String = "",
     onReturnToJobOffers: () -> Unit,
-    onViewFinalPortfolio: () -> Unit
+    onViewFinalPortfolio: () -> Unit,
+    onExtendTenYears: (() -> Unit)? = null
 ) {
     if (!state.isFired) {
         ChairmanEndOfGameDialog(
             state = state,
-            onNavigateToJobOffers = onReturnToJobOffers
+            playerName = playerName,
+            onNavigateToJobOffers = onReturnToJobOffers,
+            onExtendTenYears = onExtendTenYears
         )
         return
     }
@@ -317,6 +321,44 @@ fun EndOfGameDialog(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val msg = String.format(
+                                Locale.US,
+                                "Terminated after %d months (%s)! Total career earnings: $%,.0f.",
+                                state.monthsServed,
+                                state.periodLabel,
+                                state.totalCareerEarningsUsd
+                            )
+                            ShareCardGenerator.shareResultCard(
+                                context = context,
+                                playerName = playerName,
+                                badge = "Contract Terminated",
+                                headline = "Board Ended Tenure",
+                                heroValue = String.format(Locale.US, "$%,.0f", state.totalCareerEarningsUsd),
+                                stats = listOf(
+                                    "Tenure" to "${state.monthsServed} months",
+                                    "Period" to state.periodLabel,
+                                    "Career stars" to "${state.stars}★"
+                                ),
+                                accentHex = 0xFFFF5C5C.toInt(),
+                                shareText = msg
+                            )
+                        },
+                        enabled = controlsEnabled,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        Text(
+                            text = "Share career result",
+                            color = BrandGreen,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -326,7 +368,9 @@ fun EndOfGameDialog(
 @Composable
 private fun ChairmanEndOfGameDialog(
     state: GameEndState,
-    onNavigateToJobOffers: () -> Unit
+    playerName: String = "",
+    onNavigateToJobOffers: () -> Unit,
+    onExtendTenYears: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val reducedMotion = remember { HapticsHelper.isReducedMotionEnabled(context) }
@@ -555,6 +599,27 @@ private fun ChairmanEndOfGameDialog(
                     Spacer(modifier = Modifier.height(22.dp))
 
                     Column(modifier = Modifier.graphicsLayer { alpha = buttonAlpha.value }) {
+                        if (state.canExtendTenYears && onExtendTenYears != null) {
+                            Button(
+                                onClick = onExtendTenYears,
+                                enabled = buttonEnabled,
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = BrandGreen,
+                                    contentColor = GreenOnPrimary
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                            ) {
+                                Text(
+                                    text = "Extend 10 Years (2027–2037)",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
                         Button(
                             onClick = { showCareerTab = true },
                             enabled = buttonEnabled,
@@ -576,13 +641,53 @@ private fun ChairmanEndOfGameDialog(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        OutlinedButton(
+                            onClick = {
+                                val msg = String.format(
+                                    Locale.US,
+                                    "Promoted to Chairman! %d months · %d★ · Career earnings: $%,.0f.",
+                                    state.totalTimeServedMonths,
+                                    state.stars,
+                                    state.totalCareerEarningsUsd
+                                )
+                                ShareCardGenerator.shareResultCard(
+                                    context = context,
+                                    playerName = playerName,
+                                    badge = "Promoted to Chairman",
+                                    headline = "Family Office Career Complete",
+                                    heroValue = String.format(Locale.US, "$%,.0f", state.totalCareerEarningsUsd),
+                                    stats = listOf(
+                                        "Time served" to "${state.totalTimeServedMonths} months",
+                                        "Stars earned" to "${state.stars}★",
+                                        "Jobs completed" to "${state.jobsCompletedCount}"
+                                    ),
+                                    accentHex = 0xFFE5C158.toInt(),
+                                    shareText = msg
+                                )
+                            },
+                            enabled = buttonEnabled,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            Text(
+                                text = "Share Chairman milestone",
+                                color = ChairmanGold,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         TextButton(
                             onClick = onNavigateToJobOffers,
                             enabled = buttonEnabled,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
                             Text(
-                                text = "Play again",
+                                text = if (state.canExtendTenYears) "Retire as Chairman" else "Play again",
                                 color = TextSecondary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold

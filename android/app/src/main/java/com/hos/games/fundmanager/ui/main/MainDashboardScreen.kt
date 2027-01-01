@@ -289,6 +289,13 @@ fun MainDashboardScreen(
                 )
                 3 -> ResearchTabScreen(
                     gameViewModel = gameViewModel,
+                    onAssetClick = { inst ->
+                        editingPendingOrder = null
+                        suggestedOrderUnits = null
+                        showTradeActionSheet = false
+                        activeDetailInstrument = inst
+                        activeTradeType = null
+                    },
                     onRecommendationAction = { inst, type, units, advisorId ->
                         editingPendingOrder = null
                         suggestedOrderUnits = units
@@ -403,6 +410,7 @@ fun MainDashboardScreen(
     if (randomEventModal != null) {
         RandomEventModalSheet(
             state = randomEventModal,
+            requiredCashUsd = gameViewModel.effectiveEventRequiredCashUsd(randomEventModal.template),
             onAccept = { gameViewModel.dismissRandomEventModal() }
         )
     }
@@ -419,6 +427,7 @@ fun MainDashboardScreen(
     if (boardMeeting != null) {
         BoardMeetingScreen(
             state = boardMeeting,
+            playerName = playerName,
             onContinue = { gameViewModel.dismissBoardMeeting() },
             onExitToJobOffers = {
                 gameViewModel.dismissBoardMeeting()
@@ -435,6 +444,7 @@ fun MainDashboardScreen(
     ) {
         EndOfYearBonusDialog(
             state = yearEndBonus,
+            playerName = playerName,
             onContinue = { gameViewModel.dismissYearEndBonusModal() }
         )
     }
@@ -485,12 +495,16 @@ fun MainDashboardScreen(
     if (endState != null) {
         EndOfGameDialog(
             state = endState,
+            playerName = playerName,
             onReturnToJobOffers = {
-                gameViewModel.dismissGameEndModal()
+                gameViewModel.retireAsChairman()
                 onBackToOffers()
             },
             onViewFinalPortfolio = {
                 gameViewModel.dismissGameEndModal()
+            },
+            onExtendTenYears = {
+                gameViewModel.extendCareerTenYears()
             }
         )
     }
@@ -508,6 +522,8 @@ fun MainDashboardScreen(
         gameViewModel.boardMeetingState == null &&
         gameViewModel.yearEndBonusState == null
 
+    val rcaModal = gameViewModel.activeRcaModal
+    val autoCloseModal = gameViewModel.autoCloseNoticeModal
     val empBonusModal = gameViewModel.employeeBonusModal
     val layoffModal = gameViewModel.boardLayoffModal
     val skillModal = gameViewModel.skillAllocationModal
@@ -515,7 +531,22 @@ fun MainDashboardScreen(
     val resignModal = gameViewModel.employeeResignationModal
     val topAppModal = gameViewModel.topApplicantModal
 
-    if (canShowTeamModals && empBonusModal != null) {
+    if (canShowTeamModals && rcaModal != null) {
+        RcaModalSheet(
+            state = rcaModal,
+            managerWarningsCount = gameViewModel.managerWarningsCount,
+            onAssignWarning = { targetId -> gameViewModel.assignRcaWarning(targetId) }
+        )
+    } else if (canShowTeamModals && autoCloseModal != null) {
+        AutoCloseNoticeModalSheet(
+            state = autoCloseModal,
+            onGoToPendingOrders = {
+                gameViewModel.dismissAutoCloseNoticeModal()
+                selectedTab = 1
+            },
+            onDismiss = { gameViewModel.dismissAutoCloseNoticeModal() }
+        )
+    } else if (canShowTeamModals && empBonusModal != null) {
         EmployeeBonusDialog(
             state = empBonusModal,
             onAllocate = { allocations, hikesPct -> gameViewModel.allocateEmployeeBonuses(allocations, hikesPct) },

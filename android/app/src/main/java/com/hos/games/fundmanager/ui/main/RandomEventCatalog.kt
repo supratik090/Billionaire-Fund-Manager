@@ -142,7 +142,7 @@ object RandomEventCatalog {
             id = "EVT_11",
             kind = RandomEventKind.REGULATOR_FINE,
             categoryLabel = "Regulator",
-            title = "$5M regulatory fine",
+            title = "Regulatory compliance fine",
             description = "Hold $5M in cash to pay the fine in 2 weeks.",
             durationWeeks = 2,
             durationLabel = "2 weeks",

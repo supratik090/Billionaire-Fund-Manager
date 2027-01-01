@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -78,6 +80,7 @@ private data class YearBonusConfetti(
 @Composable
 fun EndOfYearBonusDialog(
     state: YearEndBonusState,
+    playerName: String = "",
     onContinue: () -> Unit
 ) {
     val context = LocalContext.current
@@ -283,6 +286,27 @@ fun EndOfYearBonusDialog(
                         label = "Bonus rate",
                         value = String.format(Locale.US, "%.1f%% of excess", state.bonusRatePct)
                     )
+                    if (state.managerWarnings > 0) {
+                        HorizontalDivider(color = Color(0xFF1F242B), thickness = 1.dp)
+                        val warnCol = when {
+                            state.bonusMultiplierPct == 0 -> ErrorRed
+                            state.bonusMultiplierPct < 100 -> Color(0xFFFFB020)
+                            else -> TextPrimary
+                        }
+                        YearBonusRow(
+                            label = "Warnings (${state.managerWarnings})",
+                            value = "${state.bonusMultiplierPct}% bonus payout",
+                            valueColor = warnCol
+                        )
+                    }
+                    if (state.newManagerSalaryUsd > state.previousManagerSalaryUsd && state.newManagerSalaryUsd > 0L) {
+                        HorizontalDivider(color = Color(0xFF1F242B), thickness = 1.dp)
+                        YearBonusRow(
+                            label = "Base salary raised",
+                            value = "${GameViewModel.formatCurrency(state.newManagerSalaryUsd.toDouble())}/yr (200% team floor)",
+                            valueColor = BrandGreen
+                        )
+                    }
                     HorizontalDivider(color = Color(0xFF1F242B), thickness = 1.dp)
                     YearBonusRow(
                         label = "Total career earnings",
@@ -307,6 +331,48 @@ fun EndOfYearBonusDialog(
                         text = "Continue",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        val accentHex = if (state.actualReturnPct >= state.targetReturnPct) 0xFF00D676.toInt() else 0xFFFFB020.toInt()
+                        val msg = String.format(
+                            Locale.US,
+                            "Closed %d at %s with %+.1f%% return (%s AUM) and +$%,.0f year-end bonus!",
+                            state.completedYear,
+                            state.officeName,
+                            state.actualReturnPct,
+                            GameViewModel.formatMillions(state.endFundValueUsd),
+                            state.bonusEarnedUsd
+                        )
+                        ShareCardGenerator.shareResultCard(
+                            context = context,
+                            playerName = playerName,
+                            badge = "${state.completedYear} Year-End Review",
+                            headline = state.officeName,
+                            heroValue = String.format(Locale.US, "%+.1f%% Return", state.actualReturnPct),
+                            stats = listOf(
+                                "Closing AUM" to GameViewModel.formatMillions(state.endFundValueUsd),
+                                "Target" to String.format(Locale.US, "%.0f%%", state.targetReturnPct),
+                                "Year-end bonus" to String.format(Locale.US, "+$%,.0f", state.bonusEarnedUsd),
+                                "Career earnings" to String.format(Locale.US, "$%,.0f", state.totalCareerEarningsUsd)
+                            ),
+                            accentHex = accentHex,
+                            shareText = msg
+                        )
+                    },
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, Color(0xFF2B313B)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Text(
+                        text = "Share year-end result",
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

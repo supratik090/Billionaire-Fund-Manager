@@ -139,12 +139,24 @@ fun OrdersTabScreen(
     ) {
         // Pending Orders Header
         item {
-            Text(
-                text = "Pending orders (${pending.size})",
-                color = TextPrimary,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Pending orders (${pending.size})",
+                    color = TextPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Cash: ${GameViewModel.formatCurrency(gameViewModel.cashUsd)}",
+                    color = BrandGreen,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
 
@@ -167,6 +179,59 @@ fun OrdersTabScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         } else {
+            val pendingSummary = gameViewModel.pendingOrdersSummary()
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0D1014))
+                        .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Column {
+                        Text(text = "Sell", color = TextSecondary, fontSize = 11.sp)
+                        Text(
+                            text = if (pendingSummary.totalSellUsd > 0.0) {
+                                "+${GameViewModel.formatCurrency(pendingSummary.totalSellUsd)}"
+                            } else {
+                                "$0"
+                            },
+                            color = if (pendingSummary.totalSellUsd > 0.0) BrandGreen else TextSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(text = "Buy", color = TextSecondary, fontSize = 11.sp)
+                        Text(
+                            text = if (pendingSummary.totalBuyUsd > 0.0) {
+                                "-${GameViewModel.formatCurrency(pendingSummary.totalBuyUsd)}"
+                            } else {
+                                "$0"
+                            },
+                            color = if (pendingSummary.totalBuyUsd > 0.0) ErrorRed else TextSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(text = "Cash left", color = TextSecondary, fontSize = 11.sp)
+                        val cashLeft = gameViewModel.cashUsd + pendingSummary.netUsd
+                        val leftSign = if (cashLeft < 0.0) "-" else ""
+                        val leftFormatted = GameViewModel.formatCurrency(kotlin.math.abs(cashLeft))
+                        Text(
+                            text = "$leftSign$leftFormatted",
+                            color = if (cashLeft >= 0.0) BrandGreen else ErrorRed,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             val pendingDisplay = gameViewModel.orderedPendingOrdersWithFunding()
             items(pendingDisplay, key = { it.order.id }) { item ->
                 PendingOrderCard(
@@ -514,13 +579,35 @@ private fun PendingOrderCard(
             RegionBadge(country = order.instrument.country, size = 38.dp)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "$verb ${order.instrument.name}",
-                color = titleColor,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                textDecoration = strike
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "$verb ${order.instrument.name}",
+                    color = titleColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    textDecoration = strike,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (order.isAutoGenerated) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(BrandGreen.copy(alpha = 0.16f))
+                            .border(1.dp, BrandGreen.copy(alpha = 0.65f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "AUTO",
+                            color = BrandGreen,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = if (order.instrument.assetClass == AssetClassType.PROPERTY) {

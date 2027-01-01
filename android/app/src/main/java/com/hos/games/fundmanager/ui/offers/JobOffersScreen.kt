@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,68 +145,90 @@ fun JobOffersScreen(
                     )
                 }
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF171A20))
+                    .border(1.dp, Color(0xFF282D36), CircleShape)
+                    .clickable(onClick = onLogout)
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF0E1B12))
-                        .border(1.dp, BrandGreen.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = formatCompactEarnings(careerEarningsUsd),
-                        color = BrandGreen,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF171A20))
-                        .border(1.dp, AmberWarning.copy(alpha = 0.6f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "★ ${viewModel.playerStars}",
-                        color = AmberWarning,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF171A20))
-                        .border(1.dp, Color(0xFF282D36), CircleShape)
-                        .clickable(onClick = onLogout)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.Logout,
-                        contentDescription = "Log out",
-                        tint = TextPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                    contentDescription = "Log out",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (viewModel.isLoading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = BrandGreen)
             }
         } else {
+            val listState = rememberLazyListState()
+            LaunchedEffect(Unit) {
+                listState.scrollToItem(0)
+            }
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
+                item(key = "hero_stats") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0D1014))
+                                .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = "Your earnings",
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = formatCompactEarnings(careerEarningsUsd),
+                                color = BrandGreen,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0D1014))
+                                .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = "Reputation",
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val starWord = if (viewModel.playerStars == 1) "star" else "stars"
+                            Text(
+                                text = "★ ${viewModel.playerStars} $starWord",
+                                color = AmberWarning,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 if (savedGame != null) {
                     item(key = "continue_saved_game") {
                         ContinueGameCard(
@@ -213,35 +237,51 @@ fun JobOffersScreen(
                             onResign = onResignSavedGame
                         )
                     }
-                } else if (careerEarningsUsd > 0.0) {
-                    item(key = "career_finance_banner") {
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF0D1014))
-                                .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Text(
-                                text = "Personal finance",
-                                color = TextSecondary,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = GameViewModel.formatCurrency(careerEarningsUsd),
-                                color = BrandGreen,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                }
+                item(key = "global_ranking") {
+                    GlobalRankingCard(
+                        leaderboard = leaderboard,
+                        currentUserId = currentUserId,
+                        fallbackPlayerName = playerName,
+                        fallbackEarningsUsd = careerEarningsUsd
+                    )
+                }
+                item(key = "next_offices_header") {
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    ) {
+                        Text(
+                            text = "Next offices",
+                            color = TextPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (savedGame != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = "Locked",
+                                    tint = AmberWarning,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Finish current job",
+                                    color = AmberWarning,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }
                 items(viewModel.offers, key = { it.id }) { offer ->
                     val hasActiveGame = savedGame != null
-                    val dec2026Reached = careerWeekIndex >= 364
+                    val dec2026Reached = careerWeekIndex >= 884
                     val isUnlocked = viewModel.playerStars >= offer.unlockStarsRequired && !hasActiveGame && !dec2026Reached
                     if (isUnlocked) {
                         OpenOfferCard(offer = offer, onClick = { onOfferClick(offer) })
@@ -253,14 +293,6 @@ fun JobOffersScreen(
                             onClick = { if (!hasActiveGame && !dec2026Reached) onOfferClick(offer) }
                         )
                     }
-                }
-                item(key = "global_ranking") {
-                    GlobalRankingCard(
-                        leaderboard = leaderboard,
-                        currentUserId = currentUserId,
-                        fallbackPlayerName = playerName,
-                        fallbackEarningsUsd = careerEarningsUsd
-                    )
                 }
                 item(key = "view_resume") {
                     Box(
@@ -429,30 +461,47 @@ private fun ContinueGameCard(
             .padding(18.dp)
     ) {
         Text(
-            text = "Active game in progress",
+            text = "● Active game · Week ${save.currentWeekIndex} · ${save.dateLabel}",
             color = BrandGreen,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = "${save.dateLabel} · Week ${save.currentWeekIndex}",
-            color = TextSecondary,
-            fontSize = 12.sp
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = save.gameName,
             color = TextPrimary,
-            fontSize = 19.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Fund ${GameViewModel.formatMillions(save.fundValueUsd)} · Confidence ${save.boardConfidence}/100",
-            color = TextSecondary,
-            fontSize = 13.sp
-        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(text = "Fund", color = TextSecondary, fontSize = 12.sp)
+                Text(
+                    text = GameViewModel.formatMillions(save.fundValueUsd),
+                    color = TextPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Column {
+                Text(text = "Board confidence", color = TextSecondary, fontSize = 12.sp)
+                val confColor = when {
+                    save.boardConfidence >= 65 -> BrandGreen
+                    save.boardConfidence >= 40 -> AmberWarning
+                    else -> ErrorRed
+                }
+                Text(
+                    text = "${save.boardConfidence}/100",
+                    color = confColor,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(14.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -514,90 +563,145 @@ private fun GlobalRankingCard(
         emptyList()
     }
 
+    var expanded by remember { mutableStateOf(true) }
+    val topEntry = entries.firstOrNull()
+    val myRank = if (currentUserId != null) entries.indexOfFirst { it.userId == currentUserId } + 1 else 0
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(Color(0xFF0D1014))
             .border(1.dp, Color(0xFF1F242B), RoundedCornerShape(14.dp))
-            .padding(18.dp)
+            .clickable { expanded = !expanded }
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = "Global ranking",
-                color = TextPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Top earners",
-                color = TextSecondary,
-                fontSize = 12.sp
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        if (entries.isEmpty()) {
-            Text(
-                text = "Syncing leaderboard...",
-                color = TextSecondary,
-                fontSize = 13.sp
-            )
-        } else {
-            entries.take(10).forEachIndexed { idx, entry ->
-                val isMe = currentUserId != null && entry.userId == currentUserId
-                val rankColor = when (idx) {
-                    0 -> BrandGreen
-                    1, 2 -> AmberWarning
-                    else -> TextSecondary
-                }
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = "#${idx + 1}",
-                            color = rankColor,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.width(34.dp)
-                        )
-                        Column {
-                            Text(
-                                text = if (isMe) "${entry.playerName} (You)" else entry.playerName,
-                                color = if (isMe) BrandGreen else TextPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium
-                            )
-                            if (entry.currentGameName.isNotEmpty()) {
-                                Text(
-                                    text = "${entry.currentGameName} · ${entry.currentTurns}w",
-                                    color = TextSecondary,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
+            Column(modifier = Modifier.weight(1f)) {
+                val rankTitle = if (myRank >= 1) "🏆 Global top 3 · You are #$myRank" else "🏆 Global top 3"
+                Text(
+                    text = rankTitle,
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (!expanded) {
+                    val summary = if (topEntry != null) {
+                        "#1 ${topEntry.playerName} (${formatCompactEarnings(topEntry.careerEarningsUsd)})"
+                    } else {
+                        "Syncing leaderboard..."
                     }
                     Text(
-                        text = GameViewModel.formatCurrency(entry.careerEarningsUsd),
-                        color = if (idx == 0 || isMe) BrandGreen else TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                        text = summary,
+                        color = TextSecondary,
+                        fontSize = 12.sp
                     )
                 }
             }
+            Text(
+                text = if (expanded) "Hide ▴" else "View ▾",
+                color = BrandGreen,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
+        if (expanded) {
+            Spacer(modifier = Modifier.height(10.dp))
+            if (entries.isEmpty()) {
+                Text(
+                    text = "Syncing leaderboard...",
+                    color = TextSecondary,
+                    fontSize = 13.sp
+                )
+            } else {
+                val top3 = entries.take(3)
+                val meInTop3 = currentUserId != null && top3.any { it.userId == currentUserId }
+                val myEntry = if (!meInTop3 && currentUserId != null) {
+                    entries.firstOrNull { it.userId == currentUserId }
+                } else {
+                    null
+                }
+                val displayRows = top3.mapIndexed { idx, e -> (idx + 1) to e } +
+                    (myEntry?.let { listOf(myRank to it) } ?: emptyList())
+                displayRows.forEachIndexed { listIdx, (rank, entry) ->
+                    val isMe = currentUserId != null && entry.userId == currentUserId
+                    if (!meInTop3 && myEntry != null && listIdx == top3.size) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .height(1.dp)
+                                .background(Color(0xFF1F242B))
+                        )
+                    }
+                    val rankColor = when (rank) {
+                        1 -> BrandGreen
+                        2, 3 -> AmberWarning
+                        else -> if (isMe) BrandGreen else TextSecondary
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "#$rank",
+                                color = rankColor,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.width(34.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = if (isMe) "${entry.playerName} (You)" else entry.playerName,
+                                    color = if (isMe) BrandGreen else TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isMe) FontWeight.Bold else FontWeight.Medium
+                                )
+                                if (entry.currentGameName.isNotEmpty() || entry.currentTurns > 0 || entry.fundValueUsd > 0.0) {
+                                    val totalMonths = (entry.currentTurns * 12) / 52
+                                    val yrs = totalMonths / 12
+                                    val mos = totalMonths % 12
+                                    val durLabel = when {
+                                        entry.currentTurns <= 0 -> "New"
+                                        yrs > 0 && mos > 0 -> "${yrs}y ${mos}m"
+                                        yrs > 0 -> "${yrs}y"
+                                        mos > 0 -> "${mos}m"
+                                        else -> "<1m"
+                                    }
+                                    val parts = buildList {
+                                        if (entry.currentGameName.isNotEmpty()) add(entry.currentGameName)
+                                        add(durLabel)
+                                        if (entry.fundValueUsd > 0.0) add("Fund ${GameViewModel.formatMillions(entry.fundValueUsd)}")
+                                    }
+                                    Text(
+                                        text = parts.joinToString(" · "),
+                                        color = TextSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = GameViewModel.formatCurrency(entry.careerEarningsUsd),
+                            color = if (rank == 1 || isMe) BrandGreen else TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+    }
     }
 }
 
@@ -655,7 +759,7 @@ private fun LockedOfferCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = when {
-                            blockedByDec2026 -> "Unavailable · Dec 2026"
+                            blockedByDec2026 -> "Unavailable · Dec 2037"
                             blockedByActiveGame -> "Finish current job"
                             else -> "Needs ${offer.unlockStarsRequired} stars"
                         },
@@ -714,6 +818,7 @@ internal fun RiskSegmentBar(activeSegments: Int, activeColor: Color, maxSegments
 }
 
 private fun formatCompactEarnings(usd: Double): String = when {
+    usd >= 1_000_000_000.0 -> String.format(java.util.Locale.US, "$%.2fB", usd / 1_000_000_000.0)
     usd >= 1_000_000.0 -> String.format(java.util.Locale.US, "$%.1fM", usd / 1_000_000.0)
     usd >= 1_000.0 -> String.format(java.util.Locale.US, "$%.0fK", usd / 1_000.0)
     else -> String.format(java.util.Locale.US, "$%.0f", usd)

@@ -138,7 +138,7 @@ fun SkillAllocationDialog(
                                     for (emp in sorted) {
                                         if (ptsLeft <= 0) break
                                         val cur = map[emp.id] ?: 0
-                                        if (emp.skill + cur < 100) {
+                                        if (applyTrainingPointsToSkill(emp.skillProgress, cur).toInt() < 100) {
                                             map[emp.id] = cur + 1
                                             ptsLeft -= 1
                                             gaveAny = true
@@ -179,7 +179,11 @@ fun SkillAllocationDialog(
                 } else {
                     activeEmployees.forEach { emp ->
                         val pts = allocations[emp.id] ?: 0
-                        val canAdd = remaining > 0 && emp.skill + pts < 100
+                        val projectedProgress = applyTrainingPointsToSkill(emp.skillProgress, pts)
+                        val projectedSkill = projectedProgress.toInt().coerceIn(1, 100)
+                        val gainedSkill = (projectedProgress - emp.skillProgress).coerceAtLeast(0.0)
+                        val ptCost = trainingPointCostPerSkill(emp.skill)
+                        val canAdd = remaining > 0 && projectedSkill < 100
                         val canSub = pts > 0
                         Row(
                             modifier = Modifier
@@ -195,7 +199,7 @@ fun SkillAllocationDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                SkillRingBadge(skill = (emp.skill + pts).coerceAtMost(100), size = 42.dp)
+                                SkillRingBadge(skill = projectedSkill, size = 42.dp)
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
@@ -208,6 +212,16 @@ fun SkillAllocationDialog(
                                     Text(
                                         text = "${emp.team.label} · $tradeMetric",
                                         color = TextSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                    val rateText = if (pts > 0) {
+                                        java.lang.String.format(java.util.Locale.US, "+%.2f skill (%d pt = +1)", gainedSkill, ptCost)
+                                    } else {
+                                        "$ptCost pt${if (ptCost > 1) "s" else ""} per +1 skill"
+                                    }
+                                    Text(
+                                        text = rateText,
+                                        color = if (pts > 0) BrandGreen else TextSecondary,
                                         fontSize = 11.sp
                                     )
                                 }

@@ -66,7 +66,17 @@ fun RiskTabScreen(
     onManageTeam: () -> Unit
 ) {
     val offer = gameViewModel.activeOffer
-    val risks = gameViewModel.positionRisks
+    val risks = remember(gameViewModel.positionRisks) {
+        gameViewModel.positionRisks.sortedBy {
+            when (it.flag) {
+                RiskFlag.RED -> 0
+                RiskFlag.ORANGE -> 1
+                RiskFlag.YELLOW -> 2
+                RiskFlag.GREEN -> 3
+            }
+        }
+    }
+    var selectedSeverityFilter by remember { mutableStateOf<RiskFlag?>(null) }
     var selectedMetricGuide by remember { mutableStateOf<RiskMetricGuideInfo?>(null) }
 
     val dd = gameViewModel.currentDrawdown6mPct()
@@ -239,11 +249,64 @@ fun RiskTabScreen(
                 fontSize = 13.sp
             )
         } else {
+            val severityOrder = listOf(RiskFlag.RED, RiskFlag.ORANGE, RiskFlag.YELLOW, RiskFlag.GREEN)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                val allSelected = selectedSeverityFilter == null
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (allSelected) BrandGreen else Color(0xFF15181E))
+                        .border(1.dp, if (allSelected) BrandGreen else Color(0xFF282E38), RoundedCornerShape(50))
+                        .clickable { selectedSeverityFilter = null }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "All (${risks.size})",
+                        color = if (allSelected) GreenOnPrimary else TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                severityOrder.forEach { flag ->
+                    val count = risks.count { it.flag == flag }
+                    if (count > 0) {
+                        val isSel = selectedSeverityFilter == flag
+                        val chipColor = colorForRiskFlag(flag)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSel) chipColor.copy(alpha = 0.22f) else Color(0xFF15181E))
+                                .border(1.dp, if (isSel) chipColor else Color(0xFF282E38), RoundedCornerShape(50))
+                                .clickable { selectedSeverityFilter = if (isSel) null else flag }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${flag.label} ($count)",
+                                color = if (isSel) chipColor else TextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val displayedRisks = if (selectedSeverityFilter == null) {
+                risks
+            } else {
+                risks.filter { it.flag == selectedSeverityFilter }
+            }
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                risks.forEach { r ->
+                displayedRisks.forEach { r ->
                     val flagColor = colorForRiskFlag(r.flag)
                     val riskInst = gameViewModel.resolveHoldingInstrument(r.holdingId)
                     Row(

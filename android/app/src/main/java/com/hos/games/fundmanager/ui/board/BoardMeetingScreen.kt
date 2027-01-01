@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hos.games.fundmanager.ui.main.BoardMeetingState
 import com.hos.games.fundmanager.ui.main.BoardVerdict
+import com.hos.games.fundmanager.ui.main.ShareCardGenerator
 import com.hos.games.fundmanager.ui.theme.AmberWarning
 import com.hos.games.fundmanager.ui.theme.BrandGreen
 import com.hos.games.fundmanager.ui.theme.ErrorRed
@@ -63,6 +66,7 @@ import kotlin.math.abs
 @Composable
 fun BoardMeetingScreen(
     state: BoardMeetingState,
+    playerName: String = "",
     onContinue: () -> Unit,
     onExitToJobOffers: () -> Unit
 ) {
@@ -387,6 +391,24 @@ fun BoardMeetingScreen(
                                     fontSize = 13.sp
                                 )
                             }
+                            if (state.nextQuarterSoftTargetLabel.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "${state.nextQuarterSoftTargetLabel} · -4 confidence if missed",
+                                    color = AmberWarning,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (state.profitWithdrawalMandateLabel.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = state.profitWithdrawalMandateLabel,
+                                    color = ErrorRed,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             state.nextObjectives.forEachIndexed { idx, item ->
                                 StagedRevealCard(visible = idx < visibleObjectivesCount) {
@@ -499,6 +521,47 @@ fun BoardMeetingScreen(
                                 text = if (state.verdict == BoardVerdict.FIRED) "Exit" else "Continue",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val (badge, verdictHeadline, accentHex) = when (state.verdict) {
+                                    BoardVerdict.HAPPY -> Triple("Board Review Passed", "Aced the Quarterly Board Review", 0xFF00D676.toInt())
+                                    BoardVerdict.FIRED -> Triple("Terminated", "Dismissed by the Board", 0xFFFF5C5C.toInt())
+                                    else -> Triple("Board Review", "Survived the Board Review", 0xFFFFB020.toInt())
+                                }
+                                val deltaStr = if (state.confidenceDeltaSinceLastMeeting >= 0) {
+                                    "+${state.confidenceDeltaSinceLastMeeting}"
+                                } else {
+                                    "${state.confidenceDeltaSinceLastMeeting}"
+                                }
+                                ShareCardGenerator.shareResultCard(
+                                    context = context,
+                                    playerName = playerName,
+                                    badge = badge,
+                                    headline = verdictHeadline,
+                                    heroValue = "${state.boardConfidence} / 100",
+                                    stats = listOf(
+                                        "Review date" to state.dateLabel,
+                                        "Confidence change" to "$deltaStr pts",
+                                        "Board chair" to state.chairName
+                                    ),
+                                    accentHex = accentHex,
+                                    shareText = "$verdictHeadline! Board confidence: ${state.boardConfidence}/100 (${state.dateLabel})."
+                                )
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, Color(0xFF2B313B)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            Text(
+                                text = "Share result",
+                                color = TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

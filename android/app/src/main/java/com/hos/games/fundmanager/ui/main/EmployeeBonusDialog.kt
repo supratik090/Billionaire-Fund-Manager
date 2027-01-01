@@ -226,7 +226,7 @@ fun EmployeeBonusDialog(
                                         fontSize = 11.sp
                                     )
                                     Text(
-                                        text = "${emp.advisedTradesCount} ${if (emp.advisedTradesCount == 1) "trade" else "trades"} · ${emp.itFailuresCount} failed",
+                                        text = "${emp.advisedTradesCount} ${if (emp.advisedTradesCount == 1) "trade" else "trades"} · ${emp.itFailuresCount} failed · ${emp.warningsCount} warn",
                                         color = TextSecondary,
                                         fontSize = 11.sp
                                     )

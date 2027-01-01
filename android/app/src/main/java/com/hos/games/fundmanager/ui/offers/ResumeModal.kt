@@ -145,7 +145,7 @@ fun ResumeModal(
                         .clickable {
                             scope.launch {
                                 val bmp = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                                shareResumeBitmap(context, bmp)
+                                shareResumeBitmap(context, bmp, playerName)
                             }
                         }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -463,7 +463,7 @@ private fun ResumeMetricRow(label: String, value: String) {
     }
 }
 
-private suspend fun shareResumeBitmap(context: Context, bitmap: Bitmap) {
+private suspend fun shareResumeBitmap(context: Context, bitmap: Bitmap, playerName: String) {
     val file = withContext(Dispatchers.IO) {
         val outFile = File(context.cacheDir, "billionaire_fund_resume.png")
         FileOutputStream(outFile).use { fos ->
@@ -472,10 +472,14 @@ private suspend fun shareResumeBitmap(context: Context, bitmap: Bitmap) {
         outFile
     }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val cleanName = playerName.trim().ifBlank { "Fund Manager" }
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, "My Fund Manager Resume — Billionaire Fund: Tycoon Sim")
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "$cleanName's Fund Manager Resume — Family Office\n\nPlay on Google Play:\nhttps://play.google.com/store/apps/details?id=com.hos.games.fundmanager"
+        )
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(intent, "Share Resume"))

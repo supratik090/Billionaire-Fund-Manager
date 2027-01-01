@@ -54,7 +54,14 @@ object OptionPricingEngine {
         if (timeYears <= 0.0) {
             return intrinsicValue(spot, strike, isCall)
         }
-        val sigma = volatility.coerceIn(0.08, 1.50)
+        val baseSigma = volatility.coerceIn(0.08, 1.50)
+        val moneynessDiff = abs(spot - strike) / spot
+        val smileAdd = when {
+            moneynessDiff >= 0.08 -> 0.06
+            moneynessDiff >= 0.03 -> 0.03
+            else -> 0.0
+        }
+        val sigma = (baseSigma + smileAdd).coerceIn(0.08, 1.50)
         val sqrtT = sqrt(timeYears)
         val d1 = (ln(spot / strike) + (riskFreeRate + 0.5 * sigma * sigma) * timeYears) / (sigma * sqrtT)
         val d2 = d1 - sigma * sqrtT
@@ -63,7 +70,7 @@ object OptionPricingEngine {
         } else {
             strike * exp(-riskFreeRate * timeYears) * normalCdf(-d2) - spot * normalCdf(-d1)
         }
-        val minTimeFloor = spot * 0.002 * (timeYears * 52.0 / 20.0).coerceIn(0.1, 1.0)
+        val minTimeFloor = spot * 0.006 * sqrt((timeYears * 52.0 / 20.0).coerceIn(0.05, 1.0))
         return max(raw, max(intrinsicValue(spot, strike, isCall), minTimeFloor))
     }
 

@@ -83,18 +83,42 @@ fun TeamTabScreen(
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold
             )
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "Expense YTD",
-                    color = TextSecondary,
-                    fontSize = 11.sp
-                )
-                Text(
-                    text = GameViewModel.formatCurrency(gameViewModel.teamExpenseYtdUsd),
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
+            val mgrWarn = gameViewModel.managerWarningsCount
+            val mgrWarnColor = when {
+                mgrWarn > 5 -> ErrorRed
+                mgrWarn >= 3 -> AmberWarning
+                else -> TextSecondary
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Manager",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = "${GameViewModel.formatCurrency(gameViewModel.currentManagerSalaryAnnualUsd().toDouble())}/yr · $mgrWarn warn",
+                        color = mgrWarnColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "Expense YTD",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = GameViewModel.formatCurrency(gameViewModel.teamExpenseYtdUsd),
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(14.dp))
@@ -368,6 +392,22 @@ fun TeamTabScreen(
                                     }
                                     withStyle(SpanStyle(color = TextSecondary)) {
                                         append(" failed")
+                                    }
+                                },
+                                fontSize = 13.sp
+                            )
+                            val warnColor = when {
+                                emp.warningsCount > 3 -> ErrorRed
+                                emp.warningsCount >= 1 -> AmberWarning
+                                else -> TextPrimary
+                            }
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = warnColor, fontWeight = FontWeight.Bold)) {
+                                        append("${emp.warningsCount}")
+                                    }
+                                    withStyle(SpanStyle(color = TextSecondary)) {
+                                        append(if (emp.warningsCount == 1) " warning" else " warnings")
                                     }
                                 },
                                 fontSize = 13.sp

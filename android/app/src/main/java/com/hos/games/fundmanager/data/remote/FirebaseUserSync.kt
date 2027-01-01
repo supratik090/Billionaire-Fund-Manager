@@ -17,7 +17,8 @@ data class LeaderboardEntry(
     val playerName: String,
     val careerEarningsUsd: Double,
     val currentGameName: String,
-    val currentTurns: Int
+    val currentTurns: Int,
+    val fundValueUsd: Double = 0.0
 )
 
 class FirebaseUserSync(private val context: Context) {
@@ -132,7 +133,8 @@ class FirebaseUserSync(private val context: Context) {
                     playerName = name,
                     careerEarningsUsd = career,
                     currentGameName = doc.getString("currentGameName") ?: "",
-                    currentTurns = (doc.getLong("currentTurns") ?: 0L).toInt()
+                    currentTurns = (doc.getLong("currentTurns") ?: 0L).toInt(),
+                    fundValueUsd = doc.getDouble("fundValueUsd") ?: 0.0
                 )
             }
                 .sortedByDescending { it.careerEarningsUsd }

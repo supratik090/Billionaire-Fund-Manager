@@ -19,14 +19,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -50,11 +55,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hos.games.fundmanager.data.repository.MarketInstrument
@@ -84,6 +93,7 @@ fun TradeOrderBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isProperty = instrument.assetClass == AssetClassType.PROPERTY
+    val isOption = instrument.assetClass == AssetClassType.OPTIONS
     var selectedType by remember(tradeType, editingOrder, isProperty) {
         val initial = editingOrder?.type ?: tradeType
         mutableStateOf(if (isProperty && initial == TradeType.SHORT) TradeType.BUY else initial)
@@ -91,6 +101,9 @@ fun TradeOrderBottomSheet(
     val heldUnits = gameViewModel.holdingFor(instrument.id)?.units ?: 0L
     val currentPrice = gameViewModel.currentPriceFor(instrument.id)
 
+    var inputInDollars by remember(editingOrder, isProperty) {
+        mutableStateOf(false)
+    }
     var quantityText by remember(editingOrder, suggestedUnits, isProperty) {
         mutableStateOf(
             when {
@@ -102,12 +115,37 @@ fun TradeOrderBottomSheet(
             }
         )
     }
+    var autoExitEnabled by remember(editingOrder) {
+        mutableStateOf(editingOrder?.autoExitEnabled ?: false)
+    }
     var selectedExitWeeks by remember(editingOrder) {
-        mutableStateOf(editingOrder?.exitTimelineWeeks)
+        mutableStateOf(editingOrder?.exitTimelineWeeks ?: 10)
+    }
+    var isCustomExitWeeks by remember(editingOrder) {
+        val w = editingOrder?.exitTimelineWeeks
+        mutableStateOf(w != null && w !in listOf(5, 10, 15, 20))
+    }
+    var customExitText by remember(editingOrder) {
+        val w = editingOrder?.exitTimelineWeeks
+        mutableStateOf(if (w != null && w !in listOf(5, 10, 15, 20)) w.toString() else "12")
     }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    val units = if (isProperty) 1L else (quantityText.toLongOrNull() ?: 0L)
+    val rawInput = quantityText.toLongOrNull() ?: 0L
+    val units = when {
+        isProperty -> 1L
+        inputInDollars -> if (currentPrice > 0.0) kotlin.math.floor(rawInput.toDouble() / currentPrice).toLong().coerceAtLeast(0L) else 0L
+        else -> rawInput
+    }
+    val effectiveExitWeeks = if (selectedType != TradeType.SELL && !isOption && autoExitEnabled) {
+        if (isCustomExitWeeks) {
+            (customExitText.toIntOrNull() ?: 0).coerceIn(1, 104)
+        } else {
+            (selectedExitWeeks ?: 10).coerceIn(1, 104)
+        }
+    } else {
+        null
+    }
     val estimatedTotal = units * currentPrice
     val preCheck = gameViewModel.preTradeCheck(instrument, selectedType, units, editingOrder?.id)
 
@@ -161,6 +199,26 @@ fun TradeOrderBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val preventSheetDismissNestedScroll = remember {
+                object : NestedScrollConnection {
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource
+                    ): Offset = available.copy(x = 0f)
+
+                    override suspend fun onPostFling(
+                        consumed: Velocity,
+                        available: Velocity
+                    ): Velocity = available.copy(x = 0f)
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .nestedScroll(preventSheetDismissNestedScroll)
+                    .verticalScroll(rememberScrollState())
+            ) {
             // Buy / Sell / Short selector (no Short for outright Property or Options)
             if (editingOrder == null) {
                 val options = when {
@@ -245,11 +303,56 @@ fun TradeOrderBottomSheet(
                     )
                 }
             } else {
-                Text(
-                    text = "Quantity (units)",
-                    color = TextSecondary,
-                    fontSize = 14.sp
-                )
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = when (selectedType) {
+                            TradeType.BUY -> "Buy in"
+                            TradeType.SELL -> "Sell in"
+                            TradeType.SHORT -> "Short in"
+                        },
+                        color = TextSecondary,
+                        fontSize = 14.sp
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(false to "Units", true to "Dollars").forEach { (isDollars, label) ->
+                            val active = inputInDollars == isDollars
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (active) BrandGreen else Color(0xFF23272F))
+                                    .clickable {
+                                        if (inputInDollars != isDollars) {
+                                            val curUnits = units
+                                            inputInDollars = isDollars
+                                            quantityText = if (curUnits > 0L && currentPrice > 0.0) {
+                                                if (isDollars) {
+                                                    kotlin.math.round(curUnits * currentPrice).toLong().toString()
+                                                } else {
+                                                    curUnits.toString()
+                                                }
+                                            } else {
+                                                ""
+                                            }
+                                            errorText = null
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (active) GreenOnPrimary else TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -265,7 +368,7 @@ fun TradeOrderBottomSheet(
                 ) {
                     if (quantityText.isEmpty()) {
                         Text(
-                            text = "0",
+                            text = if (inputInDollars) "$0" else "0",
                             color = TextSecondary.copy(alpha = 0.5f),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold
@@ -286,6 +389,15 @@ fun TradeOrderBottomSheet(
                         cursorBrush = SolidColor(BrandGreen),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (inputInDollars) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "= ${String.format(Locale.US, "%,d", units)} units (@ ${String.format(Locale.US, "$%,.2f", currentPrice)})",
+                        color = BrandGreen,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -357,41 +469,145 @@ fun TradeOrderBottomSheet(
                 }
             }
 
-            if (selectedType != TradeType.SELL) {
+            if (selectedType != TradeType.SELL && !isOption) {
                 Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "Exit timeline tag",
-                    color = TextSecondary,
-                    fontSize = 13.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0D1014))
+                        .border(1.dp, Color(0xFF262B34), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
                 ) {
-                    listOf(null, 5, 10, 15, 20).forEach { w ->
-                        val active = selectedExitWeeks == w
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) BrandGreen else Color(0xFF171A20))
-                                .border(
-                                    width = 1.dp,
-                                    color = if (active) BrandGreen else Color(0xFF282D36),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .clickable { selectedExitWeeks = w }
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = if (w == null) "None" else "${w}w",
-                                color = if (active) GreenOnPrimary else TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { autoExitEnabled = !autoExitEnabled }
+                    ) {
+                        Checkbox(
+                            checked = autoExitEnabled,
+                            onCheckedChange = { autoExitEnabled = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = BrandGreen,
+                                uncheckedColor = TextSecondary,
+                                checkmarkColor = GreenOnPrimary
                             )
+                        )
+                        Text(
+                            text = "Auto exit this trade",
+                            color = TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (autoExitEnabled) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Exit in (weeks)",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            listOf(5, 10, 15, 20).forEach { w ->
+                                val active = !isCustomExitWeeks && selectedExitWeeks == w
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) BrandGreen else Color(0xFF171A20))
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (active) BrandGreen else Color(0xFF282D36),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable {
+                                            isCustomExitWeeks = false
+                                            selectedExitWeeks = w
+                                        }
+                                        .padding(vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "${w}w",
+                                        color = if (active) GreenOnPrimary else TextPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isCustomExitWeeks) BrandGreen else Color(0xFF171A20))
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isCustomExitWeeks) BrandGreen else Color(0xFF282D36),
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { isCustomExitWeeks = true }
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Custom",
+                                    color = if (isCustomExitWeeks) GreenOnPrimary else TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isCustomExitWeeks) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
                         }
+                        if (isCustomExitWeeks) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Exit in how many weeks? (1 to 104)",
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(
+                                contentAlignment = Alignment.CenterStart,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF0A0C0F))
+                                    .border(1.dp, Color(0xFF2C2C2E), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 12.dp)
+                            ) {
+                                BasicTextField(
+                                    value = customExitText,
+                                    onValueChange = { raw ->
+                                        customExitText = raw.filter { it.isDigit() }.take(3)
+                                    },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = TextPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    cursorBrush = SolidColor(BrandGreen),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        val exitW = effectiveExitWeeks ?: 10
+                        val targetWeek = gameViewModel.currentWeekIndex + exitW + 1
+                        val targetDate = gameViewModel.fullDateForWeek(targetWeek)
+                        val exitVerb = if (selectedType == TradeType.SHORT) "cover" else "sell"
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "System will $exitVerb ${String.format(Locale.US, "%,d", units)} units in week $targetWeek ($targetDate).",
+                            color = BrandGreen,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
                     }
                 }
             }
@@ -431,6 +647,15 @@ fun TradeOrderBottomSheet(
                     fontSize = 13.sp,
                     lineHeight = 18.sp
                 )
+                if (!preCheck.liquidityMessage.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = preCheck.liquidityMessage,
+                        color = if (preCheck.liquidityPassed) AmberWarning else ErrorRed,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 val cashAfter = preCheck.cashAfterTradeUsd
                 val cashAfterFormatted = if (cashAfter < 0.0) {
@@ -459,6 +684,7 @@ fun TradeOrderBottomSheet(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
+            }
             }
 
             if (errorText != null) {
@@ -510,9 +736,9 @@ fun TradeOrderBottomSheet(
                 Button(
                     onClick = {
                         val err = if (editingOrder != null) {
-                            gameViewModel.updatePendingOrder(editingOrder.id, units, selectedExitWeeks)
+                            gameViewModel.updatePendingOrder(editingOrder.id, units, effectiveExitWeeks, autoExitEnabled && !isOption)
                         } else {
-                            gameViewModel.queueOrder(instrument, selectedType, units, selectedExitWeeks, advisorEmployeeId)
+                            gameViewModel.queueOrder(instrument, selectedType, units, effectiveExitWeeks, advisorEmployeeId, autoExitEnabled && !isOption)
                         }
                         if (err != null) {
                             errorText = err

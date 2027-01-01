@@ -383,20 +383,27 @@ fun HomeTabScreen(
                     else -> "—"
                 }
                 val sign = if (dispReturn > 0.0) "+" else if (dispReturn < 0.0) "-" else ""
-                val absM = abs(dispReturn) / 1_000_000.0
                 val absPct = abs(returnPct)
                 val finalRetSign = if (returnUsd > 0.0) "+" else if (returnUsd < 0.0) "-" else ""
                 val finalRetStr = String.format(
                     Locale.US,
-                    "%s $%.2fM (%s%.1f%%) %s",
+                    "%s %s (%s%.1f%%) %s",
                     if (returnUsd > 0.0) "▲" else if (returnUsd < 0.0) "▼" else "—",
-                    abs(returnUsd) / 1_000_000.0,
+                    GameViewModel.formatMillions(abs(returnUsd)),
                     finalRetSign,
                     absPct,
                     returnLabel
                 )
                 Text(
-                    text = String.format(Locale.US, "%s $%.2fM (%s%.1f%%) %s", arrow, absM, sign, absPct, returnLabel),
+                    text = String.format(
+                        Locale.US,
+                        "%s %s (%s%.1f%%) %s",
+                        arrow,
+                        GameViewModel.formatMillions(abs(dispReturn)),
+                        sign,
+                        absPct,
+                        returnLabel
+                    ),
                     color = returnColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
@@ -404,31 +411,31 @@ fun HomeTabScreen(
                     modifier = Modifier.semantics { contentDescription = finalRetStr }
                 )
 
-                val monthDeltaUsd = gameViewModel.currentMonthGrowthUsd()
-                val monthDeltaPct = gameViewModel.currentMonthGrowthPct()
-                if (monthDeltaUsd != null && monthDeltaPct != null) {
-                    val monthColor = when {
-                        monthDeltaUsd > 0.0 -> BrandGreen
-                        monthDeltaUsd < 0.0 -> ErrorRed
+                val weekDeltaUsd = gameViewModel.lastTurnPnlUsd()
+                val weekDeltaPct = gameViewModel.lastTurnPnlPct()
+                if (weekDeltaUsd != null && weekDeltaPct != null) {
+                    val weekColor = when {
+                        weekDeltaUsd > 0.0 -> BrandGreen
+                        weekDeltaUsd < 0.0 -> ErrorRed
                         else -> TextSecondary
                     }
-                    val monthArrow = when {
-                        monthDeltaUsd > 0.0 -> "▲"
-                        monthDeltaUsd < 0.0 -> "▼"
+                    val weekArrow = when {
+                        weekDeltaUsd > 0.0 -> "▲"
+                        weekDeltaUsd < 0.0 -> "▼"
                         else -> "—"
                     }
-                    val monthSign = if (monthDeltaUsd > 0.0) "+" else if (monthDeltaUsd < 0.0) "-" else ""
+                    val weekSign = if (weekDeltaUsd > 0.0) "+" else if (weekDeltaUsd < 0.0) "-" else ""
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = String.format(
                             Locale.US,
-                            "%s $%.2fM (%s%.1f%%) monthly growth",
-                            monthArrow,
-                            abs(monthDeltaUsd) / 1_000_000.0,
-                            monthSign,
-                            abs(monthDeltaPct)
+                            "%s %s (%s%.1f%%) weekly P&L",
+                            weekArrow,
+                            GameViewModel.formatMillions(abs(weekDeltaUsd)),
+                            weekSign,
+                            abs(weekDeltaPct)
                         ),
-                        color = monthColor,
+                        color = weekColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         style = tabularStyle
@@ -471,9 +478,9 @@ fun HomeTabScreen(
                         Text(text = "Profit / loss", color = TextSecondary, fontSize = 13.sp)
                         Spacer(modifier = Modifier.height(4.dp))
                         val plSign = if (dispReturn > 0.0) "+" else if (dispReturn < 0.0) "-" else ""
-                        val finalPlStr = String.format(Locale.US, "%s$%.2fM", finalRetSign, abs(returnUsd) / 1_000_000.0)
+                        val finalPlStr = "$finalRetSign${GameViewModel.formatMillions(abs(returnUsd))}"
                         Text(
-                            text = String.format(Locale.US, "%s$%.2fM", plSign, absM),
+                            text = "$plSign${GameViewModel.formatMillions(abs(dispReturn))}",
                             color = returnColor,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
@@ -677,6 +684,50 @@ fun HomeTabScreen(
                         modifier = Modifier.semantics { contentDescription = finalToGoStr }
                     )
                 }
+                if (gameViewModel.quarterSoftTargetValueUsd > 0.0) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val softTargetVal = gameViewModel.quarterSoftTargetValueUsd
+                    val softToGo = (softTargetVal - fundValue).coerceAtLeast(0.0)
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Quarter soft target: ${GameViewModel.formatMillions(softTargetVal)}",
+                            color = TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (softToGo <= 0.0) "Met" else "${GameViewModel.formatMillions(softToGo)} to go",
+                            color = if (softToGo <= 0.0) BrandGreen else TextSecondary,
+                            fontSize = 13.sp,
+                            style = tabularStyle
+                        )
+                    }
+                }
+                if (gameViewModel.profitWithdrawalWeeksRemaining > 0 && gameViewModel.profitWithdrawalTargetUsd > 0.0) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val targetW = gameViewModel.profitWithdrawalTargetUsd
+                    val shortfall = (targetW - gameViewModel.cashUsd).coerceAtLeast(0.0)
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Profit withdrawal (${gameViewModel.profitWithdrawalWeeksRemaining}w): ${GameViewModel.formatMillions(targetW)}",
+                            color = ErrorRed,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (shortfall <= 0.0) "Cash ready" else "Short ${GameViewModel.formatMillions(shortfall)}",
+                            color = if (shortfall <= 0.0) BrandGreen else AmberWarning,
+                            fontSize = 13.sp,
+                            style = tabularStyle
+                        )
+                    }
+                }
                 if (objectiveStatuses.isNotEmpty() || gameViewModel.activeRandomEvents.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(color = Color(0xFF1F242B), thickness = 1.dp)
@@ -702,8 +753,9 @@ fun HomeTabScreen(
                             RandomEventKind.GOOD_NEWS_CASH, RandomEventKind.GOOD_NEWS_UPGRADE, RandomEventKind.WAIVE_RISK_LIMIT, RandomEventKind.WAIVE_BOARD_OBJECTIVES -> BrandGreen
                             RandomEventKind.CONFIDENCE_EVENT -> if (tmpl.confidenceDelta >= 0) BrandGreen else ErrorRed
                         }
-                        val statusText = if (tmpl.requiredCashUsd > 0.0) {
-                            val shortfall = (tmpl.requiredCashUsd - gameViewModel.cashUsd).coerceAtLeast(0.0)
+                        val effectiveReqCash = gameViewModel.effectiveEventRequiredCashUsd(tmpl)
+                        val statusText = if (effectiveReqCash > 0.0) {
+                            val shortfall = (effectiveReqCash - gameViewModel.cashUsd).coerceAtLeast(0.0)
                             if (shortfall > 0.0) "Need ${GameViewModel.formatMillions(shortfall)}" else "Covered"
                         } else {
                             "${activeEvt.remainingWeeks}w left"
@@ -993,7 +1045,7 @@ fun HomeTabScreen(
                             modifier = Modifier.semantics { contentDescription = finalClassSumStr }
                         )
                         Text(
-                            text = String.format(Locale.US, "%s$%.2fM", groupPnlSign, groupPnlM),
+                            text = "$groupPnlSign${GameViewModel.formatMillions(groupPnlM * 1_000_000.0)}",
                             color = groupPnlAccent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -1614,7 +1666,7 @@ private fun HoldingRow(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = String.format(Locale.US, "%s$%.2fM", sign, changeM),
+                    text = "$sign${GameViewModel.formatMillions(changeM * 1_000_000.0)}",
                     color = accent,
                     fontSize = 12.sp
                 )

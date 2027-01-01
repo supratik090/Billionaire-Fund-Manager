@@ -32,7 +32,8 @@ data class HiredEmployee(
     val severanceOnExit: Boolean = false,
     val weeksWorked: Int = 0,
     val advisedTradesCount: Int = 0,
-    val itFailuresCount: Int = 0
+    val itFailuresCount: Int = 0,
+    val warningsCount: Int = 0
 ) {
     val skill: Int get() = skillProgress.toInt().coerceIn(1, 100)
 }
@@ -102,3 +103,47 @@ data class BoardLayoffModalState(
     val reason: String,
     val employees: List<HiredEmployee>
 )
+
+data class AutoCloseNoticeItem(
+    val instrumentName: String,
+    val isShort: Boolean,
+    val units: Long,
+    val estimatedValueUsd: Double
+)
+
+data class AutoCloseNoticeModalState(
+    val weekIndex: Int,
+    val items: List<AutoCloseNoticeItem>
+)
+
+data class RcaModalState(
+    val instrumentName: String,
+    val isShort: Boolean,
+    val units: Long,
+    val entryPriceUsd: Double,
+    val exitPriceUsd: Double,
+    val realizedLossUsd: Double,
+    val fundLossPct: Double,
+    val researchEmployee: HiredEmployee?,
+    val riskEmployee: HiredEmployee?,
+    val activeCandidates: List<HiredEmployee>
+)
+
+fun trainingPointCostPerSkill(currentSkill: Int): Int = when {
+    currentSkill < 70 -> 1
+    currentSkill < 80 -> 2
+    currentSkill < 85 -> 3
+    currentSkill < 90 -> 4
+    else -> 5
+}
+
+fun applyTrainingPointsToSkill(currentSkillProgress: Double, trainingPoints: Int): Double {
+    var progress = currentSkillProgress
+    repeat(trainingPoints.coerceAtLeast(0)) {
+        val curSkill = progress.toInt().coerceIn(1, 100)
+        if (curSkill >= 100) return 100.0
+        val cost = trainingPointCostPerSkill(curSkill)
+        progress = (progress + (1.0 / cost)).coerceAtMost(100.0)
+    }
+    return progress
+}

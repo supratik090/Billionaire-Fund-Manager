@@ -1,5 +1,6 @@
 package com.hos.games.fundmanager.ui.main
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -63,6 +65,7 @@ import java.util.Locale
 @Composable
 fun ResearchTabScreen(
     gameViewModel: GameViewModel,
+    onAssetClick: (MarketInstrument) -> Unit,
     onRecommendationAction: (MarketInstrument, TradeType, Long, String?) -> Unit,
     onExitToOffers: () -> Unit,
     onManageTeam: () -> Unit
@@ -111,14 +114,19 @@ fun ResearchTabScreen(
             )
             TeamRatingStars(level = gameViewModel.researchLevel)
         }
+        val isPost2026 = gameViewModel.currentWeekIndex > 364
         var selectedSubTab by remember { mutableStateOf(0) } // 0 = Recommendations, 1 = News
+        if (isPost2026 && selectedSubTab == 1) {
+            selectedSubTab = 0
+        }
         Spacer(modifier = Modifier.height(12.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             listOf("Recommendations", "News").forEachIndexed { idx, title ->
-                val active = selectedSubTab == idx
+                val isNewsDisabled = idx == 1 && isPost2026
+                val active = selectedSubTab == idx && !isNewsDisabled
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -130,12 +138,16 @@ fun ResearchTabScreen(
                             if (active) BrandGreen else Color(0xFF232832),
                             RoundedCornerShape(12.dp)
                         )
-                        .clickable { selectedSubTab = idx }
+                        .clickable(enabled = !isNewsDisabled) { selectedSubTab = idx }
                         .padding(vertical = 10.dp)
                 ) {
                     Text(
                         text = title,
-                        color = if (active) GreenOnPrimary else TextPrimary,
+                        color = when {
+                            isNewsDisabled -> TextSecondary.copy(alpha = 0.4f)
+                            active -> GreenOnPrimary
+                            else -> TextPrimary
+                        },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -144,7 +156,7 @@ fun ResearchTabScreen(
         }
         Spacer(modifier = Modifier.height(14.dp))
 
-        if (selectedSubTab == 1) {
+        if (selectedSubTab == 1 && !isPost2026) {
             NewsSectionContent(gameViewModel = gameViewModel)
             Spacer(modifier = Modifier.height(20.dp))
         } else {
@@ -448,6 +460,10 @@ fun ResearchTabScreen(
             RecommendationTheoryModal(
                 rec = detailRec,
                 onDismiss = { selectedRecommendation = null },
+                onShowDetails = {
+                    selectedRecommendation = null
+                    onAssetClick(detailRec.instrument)
+                },
                 onAction = {
                     selectedRecommendation = null
                     onRecommendationAction(detailRec.instrument, detailRec.tradeType, detailRec.suggestedUnits, detailRec.advisorEmployeeId)
@@ -521,6 +537,7 @@ fun ResearchTabScreen(
 private fun RecommendationTheoryModal(
     rec: ResearchRecommendation,
     onDismiss: () -> Unit,
+    onShowDetails: () -> Unit,
     onAction: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -607,6 +624,26 @@ private fun RecommendationTheoryModal(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            OutlinedButton(
+                onClick = onShowDetails,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, Color(0xFF2B313B)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = TextPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+            ) {
+                Text(
+                    text = "Show details",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             Button(
                 onClick = onAction,

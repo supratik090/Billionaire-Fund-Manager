@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RandomEventModalSheet(
     state: RandomEventModalState,
+    requiredCashUsd: Double = state.template.requiredCashUsd,
     onAccept: () -> Unit
 ) {
     val context = LocalContext.current
@@ -561,8 +562,14 @@ fun RandomEventModalSheet(
                         }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    val dynamicDesc = if (requiredCashUsd > 0.0 && tmpl.requiredCashUsd > 0.0) {
+                        val formattedAmt = GameViewModel.formatMillions(requiredCashUsd)
+                        tmpl.description.replace(Regex("\\$[0-9]+(?:\\.[0-9]+)?M"), formattedAmt)
+                    } else {
+                        tmpl.description
+                    }
                     Text(
-                        text = tmpl.description,
+                        text = dynamicDesc,
                         color = TextSecondary,
                         fontSize = 15.sp,
                         lineHeight = 22.sp
@@ -704,15 +711,15 @@ fun RandomEventModalSheet(
                                     RandomEventKind.CYBER_ATTACK -> "Demand"
                                     else -> "Amount to pay"
                                 }
-                                val shortfall = (tmpl.requiredCashUsd - state.cashAfterUsd).coerceAtLeast(0.0)
+                                val shortfall = (requiredCashUsd - state.cashAfterUsd).coerceAtLeast(0.0)
                                 val displayedCash = if (tmpl.kind == RandomEventKind.FUNDING_CALL) {
-                                    val targetAfter = (state.cashAfterUsd - tmpl.requiredCashUsd).coerceAtLeast(0.0)
+                                    val targetAfter = (state.cashAfterUsd - requiredCashUsd).coerceAtLeast(0.0)
                                     state.cashAfterUsd + (targetAfter - state.cashAfterUsd) * cashProgress.value
                                 } else {
                                     state.cashAfterUsd
                                 }
                                 AnimatedEventRow(rowAlphas[0].value, rowOffsets[0].value) {
-                                    EventDetailRow(firstLabel, GameViewModel.formatMillions(tmpl.requiredCashUsd))
+                                    EventDetailRow(firstLabel, GameViewModel.formatMillions(requiredCashUsd))
                                 }
                                 EventDivider()
                                 AnimatedEventRow(rowAlphas[1].value, rowOffsets[1].value) {

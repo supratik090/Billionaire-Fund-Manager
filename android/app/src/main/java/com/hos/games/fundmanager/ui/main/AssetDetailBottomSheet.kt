@@ -604,20 +604,20 @@ private fun AssetTradeChart(
 private fun formatSignedUsd(usd: Double): String {
     val sign = if (usd > 0.0) "+" else if (usd < 0.0) "-" else ""
     val a = abs(usd)
-    return if (a >= 1_000_000.0) {
-        String.format(Locale.US, "%s$%.2fM", sign, a / 1_000_000.0)
-    } else {
-        String.format(Locale.US, "%s$%,.0f", sign, a)
+    return when {
+        a >= 1_000_000_000.0 -> String.format(Locale.US, "%s$%.2fB", sign, a / 1_000_000_000.0)
+        a >= 1_000_000.0 -> String.format(Locale.US, "%s$%.2fM", sign, a / 1_000_000.0)
+        else -> String.format(Locale.US, "%s$%,.0f", sign, a)
     }
 }
 
 private fun formatSignedPnlWithPct(usd: Double, pct: Double): String {
     val sign = if (usd >= 0.0) "+" else "-"
     val a = abs(usd)
-    val valText = if (a >= 1_000_000.0) {
-        String.format(Locale.US, "%s$%.2fM", sign, a / 1_000_000.0)
-    } else {
-        String.format(Locale.US, "%s$%,.0f", sign, a)
+    val valText = when {
+        a >= 1_000_000_000.0 -> String.format(Locale.US, "%s$%.2fB", sign, a / 1_000_000_000.0)
+        a >= 1_000_000.0 -> String.format(Locale.US, "%s$%.2fM", sign, a / 1_000_000.0)
+        else -> String.format(Locale.US, "%s$%,.0f", sign, a)
     }
     return String.format(Locale.US, "%s (%s%.1f%%)", valText, sign, abs(pct))
 }
